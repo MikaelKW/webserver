@@ -367,6 +367,12 @@ run-tests.py \
 357-Proxy-Chunked.py \
 358-Chunked-Bad-Framing.py \
 359-TLS-Groups-SecurityLevel.py \
+375-Conditional-Requests.py \
+376-Conditional-Requests.py \
+377-Conditional-Requests.py \
+378-Conditional-Requests.py \
+379-Conditional-Requests.py \
+380-Conditional-Requests.py \
 http_backend.py \
 tls_backend.py \
 tls_helpers.py \
