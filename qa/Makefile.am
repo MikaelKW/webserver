@@ -373,6 +373,8 @@ run-tests.py \
 378-Conditional-Requests.py \
 379-Conditional-Requests.py \
 380-Conditional-Requests.py \
+381-Conditional-Requests.py \
+382-Conditional-Requests.py \
 http_backend.py \
 tls_backend.py \
 tls_helpers.py \
