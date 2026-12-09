@@ -73,10 +73,10 @@ errors.h \
 errors_defs.h
 
 errors.h: errors.py error_list.py
-	$(PYTHON) errors.py --errors $@
+	cd $(srcdir) && $(PYTHON) errors.py --errors $(abs_builddir)/$@
 
 errors_defs.h: errors.py error_list.py
-	$(PYTHON) errors.py --defines $@
+	cd $(srcdir) && $(PYTHON) errors.py --defines $(abs_builddir)/$@
 
 
 #
