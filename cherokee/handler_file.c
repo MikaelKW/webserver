@@ -281,9 +281,9 @@ check_cached (cherokee_handler_file_t *fhdl)
 	/* RFC 9110 section 13.2.2: If-Match, then If-Unmodified-Since. */
 	ret = cherokee_header_get_known (&conn->header, header_if_match, &header, &header_len);
 	if (ret == ret_ok) {
+		/* A malformed If-Match matches no representation */
 		ret = etag_list_matches (header, header_len, &current, true, &matches);
-		if (ret != ret_ok) { conn->error_code = http_bad_request; return ret_error; }
-		if (!matches) { fhdl->precondition_failed = true; conn->error_code = http_precondition_failed; return ret_ok; }
+		if ((ret != ret_ok) || (!matches)) { fhdl->precondition_failed = true; conn->error_code = http_precondition_failed; return ret_ok; }
 	} else {
 		ret = cherokee_header_get_known (&conn->header, header_if_unmodified_since, &header, &header_len);
 		if (ret == ret_ok) {
@@ -296,11 +296,13 @@ check_cached (cherokee_handler_file_t *fhdl)
 		}
 	}
 
-	/* If-None-Match uses weak comparison and takes precedence over dates. */
+	/* If-None-Match uses weak comparison and takes precedence over dates.
+	 * A malformed If-None-Match is ignored, as if it were absent.
+	 */
 	ret = cherokee_header_get_known (&conn->header, header_if_none_match, &header, &header_len);
-	if (ret == ret_ok) {
-		ret = etag_list_matches (header, header_len, &current, false, &matches);
-		if (ret != ret_ok) { conn->error_code = http_bad_request; return ret_error; }
+	if ((ret == ret_ok) &&
+	    (etag_list_matches (header, header_len, &current, false, &matches) == ret_ok))
+	{
 		if (matches) {
 			if ((conn->header.method == http_get) || (conn->header.method == http_head))
 				fhdl->not_modified = true;
