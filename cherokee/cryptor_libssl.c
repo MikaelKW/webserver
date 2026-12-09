@@ -1351,7 +1351,7 @@ cherokee_boolean_t PLUGIN_IS_INIT(libssl) = false;
 void
 PLUGIN_INIT_NAME(libssl) (cherokee_plugin_loader_t *loader)
 {
-#if HAVE_OPENSSL_ENGINE_H
+#if HAVE_OPENSSL_ENGINE_H && !defined(OPENSSL_NO_ENGINE)
 	ENGINE *e;
 #endif
 	UNUSED(loader);
@@ -1397,7 +1397,7 @@ PLUGIN_INIT_NAME(libssl) (cherokee_plugin_loader_t *loader)
 	}
 
 
-# if HAVE_OPENSSL_ENGINE_H && OPENSSL_VERSION_NUMBER < 0x30000000L
+# if HAVE_OPENSSL_ENGINE_H && !defined(OPENSSL_NO_ENGINE)
 #  if OPENSSL_VERSION_NUMBER >= 0x00907000L
 	ENGINE_load_builtin_engines();
 	OpenSSL_add_all_algorithms();
