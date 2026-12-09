@@ -54,6 +54,11 @@ static cherokee_dh_param_t *dh_param_1024 = NULL;
 static cherokee_dh_param_t *dh_param_2048 = NULL;
 static cherokee_dh_param_t *dh_param_4096 = NULL;
 
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+/* Whether dh_param1024 was read from the configuration */
+static cherokee_boolean_t   dh_param_1024_configured = false;
+#endif
+
 #include "cryptor_libssl_dh_512.c"
 #include "cryptor_libssl_dh_1024.c"
 #include "cryptor_libssl_dh_2048.c"
@@ -181,6 +186,10 @@ _configure (cherokee_cryptor_t     *cryp,
 	ret = try_read_dh_param (conf, &dh_param_1024, 1024);
 	if (ret != ret_ok)
 		return ret;
+
+#if OPENSSL_VERSION_NUMBER >= 0x30000000L
+	dh_param_1024_configured = (dh_param_1024 != NULL);
+#endif
 
 	ret = try_read_dh_param (conf, &dh_param_2048, 2048);
 	if (ret != ret_ok)
@@ -446,7 +455,16 @@ _vserver_new (cherokee_cryptor_t          *cryp,
 
 	default:
 	#if OPENSSL_VERSION_NUMBER >= 0x30000000L
-		SSL_CTX_set_dh_auto (n->context, 1);
+		/* The DH callback is deprecated in OpenSSL 3. OpenSSL 1.1
+		 * calls it for 1024 bits, so a configured dh_param1024 is
+		 * used by default. Keep that, and otherwise let libssl pick
+		 * parameters that match the certificate.
+		 */
+		if ((! dh_param_1024_configured) ||
+		    (! set_tmp_dh (n->context, dh_param_1024)))
+		{
+			SSL_CTX_set_dh_auto (n->context, 1);
+		}
 	#else
 		SSL_CTX_set_tmp_dh_callback (n->context, tmp_dh_cb);
 	#endif
