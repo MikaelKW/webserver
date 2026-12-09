@@ -981,6 +981,10 @@ cherokee_buffer_case_cmp_buf (cherokee_buffer_t *A, cherokee_buffer_t *B)
 	else if (B->len > A->len)
 		return - (B->len - A->len);
 
+	/* Empty buffers may have a NULL buf */
+	if (B->len == 0)
+		return 0;
+
 	return strncasecmp (A->buf, B->buf, B->len);
 }
 
