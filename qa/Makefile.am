@@ -341,7 +341,9 @@ run-tests.py \
 318-Conditional-Requests.py \
 319-Conditional-Requests.py \
 320-Conditional-Requests.py \
-321-Chunked-Rate-Limit.py
+321-Chunked-Rate-Limit.py \
+322-Conditional-Requests.py \
+323-Conditional-Requests.py
 
 if USE_OPENSSL
 ssl-keys/set-1.pem: ssl-keys/set-1.key openssl.cnf

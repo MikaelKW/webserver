@@ -199,7 +199,8 @@ static ret_t
 etag_list_matches (const char *buf, cuint_t len, const cherokee_etag_t *current,
 			   cherokee_boolean_t strong, cherokee_boolean_t *matches)
 {
-	cuint_t pos = 0;
+	cuint_t            pos   = 0;
+	cherokee_boolean_t found = false;
 
 	*matches = false;
 	while (pos < len && (buf[pos] == ' ' || buf[pos] == '\t')) pos++;
@@ -216,24 +217,30 @@ etag_list_matches (const char *buf, cuint_t len, const cherokee_etag_t *current,
 
 	while (pos < len) {
 		cherokee_etag_t candidate;
-		while (pos < len && (buf[pos] == ' ' || buf[pos] == '\t')) pos++;
+
+		/* RFC 9110 section 5.6.1.2: empty list elements, such as
+		 * in ", a" or "a,, b", must be accepted and ignored.
+		 */
+		if ((buf[pos] == ',') || (buf[pos] == ' ') || (buf[pos] == '\t')) {
+			pos++;
+			continue;
+		}
+
 		if (parse_entity_tag (buf, len, &pos, &candidate) != ret_ok)
 			return ret_error;
+		found = true;
 		if ((!strong || (!candidate.weak && !current->weak)) &&
 		    (candidate.opaque_len == current->opaque_len) &&
 		    (memcmp (candidate.opaque, current->opaque, current->opaque_len) == 0))
 			*matches = true;
+
+		/* The element must end at a comma or at the end */
 		while (pos < len && (buf[pos] == ' ' || buf[pos] == '\t')) pos++;
-		if (pos == len)
-			return ret_ok;
-		if (buf[pos++] != ',')
-			return ret_error;
-		while (pos < len && (buf[pos] == ' ' || buf[pos] == '\t')) pos++;
-		if (pos == len)
+		if ((pos < len) && (buf[pos] != ','))
 			return ret_error;
 	}
 
-	return ret_error;
+	return (found) ? ret_ok : ret_error;
 }
 
 static void
