@@ -140,12 +140,23 @@ try_read_dh_param(cherokee_config_node_t  *conf,
 		goto out;
 	}
 
-	/* Process the content. OpenSSL 3 no longer exposes DH objects. */
+	/* Process the content. The DH API is deprecated in OpenSSL 3, so
+	 * read the parameters as a generic key and require a DH key, as
+	 * PEM_read_DHparams() does.
+	 */
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
 	{
 		BIO *bio = BIO_new_file (buf->buf, "r");
 		*dh = bio == NULL ? NULL : PEM_read_bio_Parameters (bio, NULL);
 		BIO_free (bio);
+
+		if ((*dh != NULL) &&
+		    (! EVP_PKEY_is_a (*dh, "DH")) &&
+		    (! EVP_PKEY_is_a (*dh, "DHX")))
+		{
+			cherokee_dh_param_free (*dh);
+			*dh = NULL;
+		}
 	}
 #else
 	*dh = PEM_read_DHparams (paramfile, NULL, NULL, NULL);
