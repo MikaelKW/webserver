@@ -1364,7 +1364,7 @@ escape_with_table (cherokee_buffer_t *buffer,
 		if ((s_next - s) == 1) {
 
 			/* Check whether it has to be escaped */
-			if (is_char_escaped[*s >> 5] & (1 << (*s & 0x1f))) {
+			if (is_char_escaped[*s >> 5] & (1U << (*s & 0x1f))) {
 				n_escape++;
 			}
 		}
@@ -1393,7 +1393,7 @@ escape_with_table (cherokee_buffer_t *buffer,
 
 		/* Single-byte character */
 		} else {
-			if (is_char_escaped[*s >> 5] & (1 << (*s & 0x1f))) {
+			if (is_char_escaped[*s >> 5] & (1U << (*s & 0x1f))) {
 				*t++ = '%';
 				*t++ = hex_chars[*s >> 4];
 				*t++ = hex_chars[*s & 0xf];
