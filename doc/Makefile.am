@@ -3,7 +3,7 @@ ASCIIDOC=$(PYTHON) $(top_srcdir)/doc/build/asciidoc.py --conf-file=$(top_srcdir)
 SUFFIXES = .txt .html
 
 .txt.html:
-	$(ASCIIDOC) -o $@ $(top_srcdir)/doc/$<
+	$(ASCIIDOC) -o $@ $<
 
 doc_DATA = \
 index.html \
