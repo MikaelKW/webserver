@@ -1313,21 +1313,38 @@ cherokee_connection_send (cherokee_connection_t *conn)
 	{
 		struct iovec tmp[3];
 
+		/* Traffic shaping: send at most limit_bps bytes, as a
+		 * chunk of their own. The rest of the buffer is sent in
+		 * the following chunks.
+		 */
+		to_send = conn->buffer.len;
+		if ((conn->limit_bps > 0) &&
+		    (conn->limit_bps < to_send))
+		{
+			to_send = conn->limit_bps;
+		}
+
+		/* The chunk-begin mark must match the length of the
+		 * chunk. Build it before any part of the chunk is sent.
+		 */
+		if (conn->chunked_sent == 0) {
+			cherokee_buffer_clean       (&conn->chunked_len);
+			cherokee_buffer_add_ulong16 (&conn->chunked_len, to_send);
+			cherokee_buffer_add_str     (&conn->chunked_len, CRLF);
+		}
+
 		/* Build the data vector */
 		tmp[0].iov_base = conn->chunked_len.buf;
 		tmp[0].iov_len  = conn->chunked_len.len;
 		tmp[1].iov_base = conn->buffer.buf;
-		tmp[1].iov_len  = conn->buffer.len;
+		tmp[1].iov_len  = to_send;
 
-		/* Traffic shaping */
-		if ((conn->limit_bps > 0) &&
-		    (conn->limit_bps < conn->buffer.len))
+		/* Trailer: the last chunk only ends the body when it
+		 * carries the rest of the buffer.
+		 */
+		if ((conn->chunked_last_package) &&
+		    (to_send == conn->buffer.len))
 		{
-			tmp[1].iov_len = conn->limit_bps;
-		}
-
-		/* Trailer */
-		if (conn->chunked_last_package) {
 			tmp[2].iov_base = CRLF "0" CRLF CRLF;
 			tmp[2].iov_len  = 7;
 		} else {
@@ -1363,12 +1380,20 @@ cherokee_connection_send (cherokee_connection_t *conn)
 		 * has been sent.
 		 */
 		ret = cherokee_iovec_was_sent (tmp, 3, conn->chunked_sent);
-		if (ret == ret_ok) {
-			cherokee_buffer_clean (&conn->chunked_len);
+		if (ret != ret_ok) {
+			ret = ret_eagain;
+			goto out;
+		}
+
+		cherokee_buffer_clean (&conn->chunked_len);
+		conn->chunked_sent = 0;
+
+		if (to_send < conn->buffer.len) {
+			cherokee_buffer_move_to_begin (&conn->buffer, to_send);
+			ret = ret_eagain;
+		} else {
 			cherokee_buffer_clean (&conn->buffer);
 			ret = ret_ok;
-		} else {
-			ret = ret_eagain;
 		}
 
 		goto out;
