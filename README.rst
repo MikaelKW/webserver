@@ -55,7 +55,7 @@ Building from a tar.gz file
 
 After downloading (likely from http://www.cherokee-project.com/downloads.html)
 and extracting, you should run ``./configure``, with options as appropriate.
-The standard options are documented in the ``INSTALL`` file.  Typically,
+The standard options are listed by ``./configure --help``.  Typically,
 the most interesting options are:
 
 * the usual ``--prefix=/usr``
