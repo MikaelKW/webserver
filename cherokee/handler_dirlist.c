@@ -636,6 +636,7 @@ cherokee_handler_dirlist_new (cherokee_handler_t **hdl, void *cnt, cherokee_modu
 	/* Properties
 	 */
 	cherokee_buffer_init (&n->header);
+	cherokee_buffer_init (&n->notice);
 	cherokee_buffer_init (&n->public_dir);
 
 	/* Check the theme
@@ -660,6 +661,7 @@ cherokee_handler_dirlist_free (cherokee_handler_dirlist_t *dhdl)
 	cherokee_list_t *i, *tmp;
 
 	cherokee_buffer_mrproper (&dhdl->header);
+	cherokee_buffer_mrproper (&dhdl->notice);
 	cherokee_buffer_mrproper (&dhdl->public_dir);
 
 	list_for_each_safe (i, tmp, &dhdl->dirs) {
@@ -899,16 +901,16 @@ read_notice_file (cherokee_handler_dirlist_t *dhdl)
 		file_match_t      *file_match = ((file_match_t*)(i));
 		cherokee_buffer_t *filename   = &file_match->filename;
 
-		cherokee_buffer_clean (&dhdl->header);
+		cherokee_buffer_clean (&dhdl->notice);
 
 		if (filename->buf[0] != '/') {
 			cherokee_buffer_add_buffer (&conn->local_directory, &conn->request);                     /* do   */
 			cherokee_buffer_add_buffer (&conn->local_directory, filename);
 
-			ret = cherokee_buffer_read_file (&dhdl->header, conn->local_directory.buf);
+			ret = cherokee_buffer_read_file (&dhdl->notice, conn->local_directory.buf);
 			cherokee_buffer_drop_ending (&conn->local_directory, conn->request.len + filename->len); /* undo */
 		} else {
-			ret = cherokee_buffer_read_file (&dhdl->header, filename->buf);
+			ret = cherokee_buffer_read_file (&dhdl->notice, filename->buf);
 		}
 
 		if (ret == ret_ok)
@@ -1248,7 +1250,7 @@ render_header_footer_vbles (cherokee_handler_dirlist_t *dhdl,
 	 */
 	VTMP_SUBSTITUTE_TOKEN ("%public_dir%",      dhdl->public_dir.buf);
 	VTMP_SUBSTITUTE_TOKEN ("%server_software%", bind->server_string_w_port.buf);
-	VTMP_SUBSTITUTE_TOKEN ("%notice%",          dhdl->header.buf);
+	VTMP_SUBSTITUTE_TOKEN ("%notice%",          dhdl->notice.buf);
 	VTMP_SUBSTITUTE_TOKEN ("%icon_dir%",        props->icon_web_dir.buf);
 
 	/* Orders

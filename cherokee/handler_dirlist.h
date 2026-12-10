@@ -104,6 +104,7 @@ typedef struct {
 	cherokee_list_t         *dir_ptr;
 	cherokee_list_t         *file_ptr;
 	cherokee_buffer_t        header;
+	cherokee_buffer_t        notice;
 
 	cherokee_buffer_t        public_dir;
 } cherokee_handler_dirlist_t;
