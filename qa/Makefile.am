@@ -347,7 +347,8 @@ run-tests.py \
 324-Conditional-Requests.py \
 325-VServer-Host-Case.py \
 326-EVHost6.py \
-327-Dirlist-Notice.py
+327-Dirlist-Notice.py \
+328-Auth-ErrorRedir.py
 
 if USE_OPENSSL
 ssl-keys/set-1.pem: ssl-keys/set-1.key openssl.cnf
