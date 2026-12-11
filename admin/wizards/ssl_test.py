@@ -61,7 +61,7 @@ class Commit:
             if not os.path.exists (cert_dir):
                 try:
                     os.makedirs (cert_dir)
-                except Exception, e:
+                except Exception as e:
                     return {'ret': 'error', 'errors': {'%s!gen_autosigned_cert'%(PREFIX): str(e)}}
 
             # Cert files
@@ -183,6 +183,6 @@ class Welcome:
 
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/ssl_test$',  Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/ssl_test/2', Create)
+CTK.publish (r'^/wizard/vserver/(\d+)/ssl_test$',  Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/ssl_test/2', Create)
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

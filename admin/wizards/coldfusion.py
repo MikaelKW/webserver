@@ -29,7 +29,13 @@
 #
 
 import re
-import urllib
+try:
+    from urllib import urlopen
+    HTTPError = None
+except ImportError:
+    # Python 3
+    from urllib.request import urlopen
+    from urllib.error import HTTPError
 import CTK
 import Wizard
 import validations
@@ -228,14 +234,21 @@ class Welcome:
 def is_coldfusion_host (host):
     host = validations.is_information_source (host)
     try:
-        cf_host = urllib.urlopen("http://%s" % host)
+        try:
+            cf_host = urlopen("http://%s" % host)
+        except Exception as e:
+            # Python 3 raises HTTP error responses; Python 2's
+            # urllib.urlopen() returned them
+            if HTTPError is None or not isinstance(e, HTTPError):
+                raise
+            cf_host = e
     except:
-        raise ValueError, _(ERROR_NO_SRC)
+        raise ValueError(_(ERROR_NO_SRC))
 
     headers = str(cf_host.headers).lower()
     cf_host.close()
     if not "jrun" in headers:
-        raise ValueError, _(ERROR_NO_SRC)
+        raise ValueError(_(ERROR_NO_SRC))
     return host
 
 VALS = [
@@ -252,9 +265,9 @@ CTK.publish ('^/wizard/vserver/coldfusion/2$', Common)
 CTK.publish ('^/wizard/vserver/coldfusion/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/coldfusion$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/coldfusion/2$', Common)
-CTK.publish ('^/wizard/vserver/(\d+)/coldfusion/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/coldfusion$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/coldfusion/2$', Common)
+CTK.publish (r'^/wizard/vserver/(\d+)/coldfusion/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

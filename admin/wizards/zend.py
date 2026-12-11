@@ -272,10 +272,10 @@ CTK.publish ('^/wizard/vserver/zend/3$', LocalSource)
 CTK.publish ('^/wizard/vserver/zend/4$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/zend$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/zend/2$', PHP)
-CTK.publish ('^/wizard/vserver/(\d+)/zend/3$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/zend/4$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/zend$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/zend/2$', PHP)
+CTK.publish (r'^/wizard/vserver/(\d+)/zend/3$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/zend/4$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

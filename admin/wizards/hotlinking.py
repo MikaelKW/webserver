@@ -46,7 +46,7 @@ EXTENSIONS = ['jpg', 'jpeg', 'gif', 'png', 'flv']
 URL_APPLY         = r'/wizard/vserver/hotlinking/apply'
 URL_APPLY_REFRESH = r'/wizard/vserver/hotlinking/apply/refresh'
 
-CONFIG_RULES = """
+CONFIG_RULES = r"""
 %(rule_pre)s!match = and
 %(rule_pre)s!match!left = extensions
 %(rule_pre)s!match!left!extensions = %(extensions)s
@@ -99,7 +99,7 @@ class Commit:
         extensions  = ','.join(EXTENSIONS)
 
         # Overwrite a previous rule or create a new one
-        tmp = re.findall ("vserver!%s!rule!(\d+)!match!left!extensions = %s" %(vsrv_num, extensions), CTK.cfg.serialize())
+        tmp = re.findall (r"vserver!%s!rule!(\d+)!match!left!extensions = %s" %(vsrv_num, extensions), CTK.cfg.serialize())
         if tmp:
             vsrv_pre = 'vserver!%s' %(vsrv_num)
             rule_pre = 'vserver!%s!rule!%s' %(vsrv_num, tmp[0])
@@ -215,7 +215,7 @@ VALS = [
 
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/hotlinking$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/hotlinking/2$', RuleData)
+CTK.publish (r'^/wizard/vserver/(\d+)/hotlinking$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/hotlinking/2$', RuleData)
 CTK.publish (r'^%s'%(URL_APPLY),         Commit,             method="POST", validation=VALS)
 CTK.publish (r'^%s'%(URL_APPLY_REFRESH), CTK.cfg_apply_post, method="POST", validation=VALS)
