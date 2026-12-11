@@ -3,7 +3,7 @@
 from base import *
 
 DIR  = "colon-utf8-1"
-FILE = "a農:b園c"
+FILE = utf8_str ("a農:b園c")
 
 class Test (TestBase):
     def __init__ (self):
@@ -16,5 +16,5 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, FILE, 0444, "foo")
+        self.WriteFile (d, FILE, 0o444, "foo")
 

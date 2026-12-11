@@ -38,8 +38,8 @@ class Test (TestBase):
     def Prepare (self, www):
         droot = self.Mkdir (www, DOMAIN)
         d     = self.Mkdir (droot, "protected")
-        self.WriteFile (droot, "401.html", 0444, MAGIC)
-        self.WriteFile (d, "passwd", 0444, 'user:cherokee')
+        self.WriteFile (droot, "401.html", 0o444, MAGIC)
+        self.WriteFile (d, "passwd", 0o444, 'user:cherokee')
 
         vars = globals()
         vars['droot']  = droot

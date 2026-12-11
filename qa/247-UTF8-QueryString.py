@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 
 from base import *
-from urllib import quote
+try:
+    from urllib.parse import quote
+except ImportError:
+    from urllib import quote
 
-UTF8   = "¿Quién Está al Teléfono?"
+UTF8   = utf8_str ("¿Quién Está al Teléfono?")
 DIR    = "querystring-utf8-1"
-PARAMS = "param1=%s" %(quote(UTF8))
+PARAMS = "param1=%s" %(quote(to_bytes(UTF8)))
 
 CONF = """
 vserver!1!rule!2470!match = directory
@@ -32,4 +35,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, "exec.cgi", 0755, CGI_BASE)
+        self.WriteFile (d, "exec.cgi", 0o755, CGI_BASE)

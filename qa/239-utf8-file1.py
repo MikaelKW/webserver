@@ -3,7 +3,7 @@
 from base import *
 
 DIR      = "utf8file1"
-FILENAME = "¡ĤĒĹĻŎ!"
+FILENAME = utf8_str ("¡ĤĒĹĻŎ!")
 MAGIC    = "So, Cherokee does support UTF8"
 
 class Test (TestBase):
@@ -17,4 +17,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        f = self.WriteFile (d, FILENAME, 0644, MAGIC)
+        f = self.WriteFile (d, FILENAME, 0o644, MAGIC)

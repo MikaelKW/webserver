@@ -20,7 +20,7 @@ class Test (TestBase):
         self.name             = "Auth PAM, reject"
 
         # Build the authentication string
-        auth = base64.encodestring("%s:%s" % (USER,PASS))
+        auth = to_str (base64.b64encode (to_bytes ("%s:%s" % (USER,PASS))))
         if auth[-1] == "\n": auth = auth[:-1]
 
         self.request          = "GET /privpam2/ HTTP/1.0\r\n" + \
@@ -46,7 +46,7 @@ class Test (TestBase):
         try:
             # Read the /etc/passwd file
             f = open ("/etc/passwd", "r")
-            pwuser = filter(lambda x: x.find(USER) == 0, f.readlines())
+            pwuser = [x for x in f.readlines() if x.find(USER) == 0]
             f.close
         except:
             return False
