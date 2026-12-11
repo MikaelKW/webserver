@@ -61,4 +61,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, "if_range3")
-        f = self.WriteFile (d, "file", 0444, DOCUMENTATION)
+        f = self.WriteFile (d, "file", 0o444, DOCUMENTATION)

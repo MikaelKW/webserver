@@ -35,7 +35,10 @@ This module has been written as part of the Cherokee project:
 # ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-import SocketServer
+try:
+    import SocketServer
+except ImportError:
+    import socketserver as SocketServer
 import traceback
 import socket
 import errno
@@ -47,6 +50,25 @@ __version__   = '1.16.1'
 __author__    = 'Alvaro Lopez Ortega'
 __copyright__ = 'Copyright 2011, Alvaro Lopez Ortega'
 __license__   = 'BSD'
+
+# Python 2 and 3: data is handled as 'str'. On Python 3 it is converted
+# to and from bytes with Latin-1, which maps every byte to one character.
+if sys.version_info[0] >= 3:
+    def _to_bytes (s):
+        if isinstance (s, str):
+            return s.encode ('latin-1')
+        return s
+
+    def _to_str (b):
+        if isinstance (b, bytes):
+            return b.decode ('latin-1')
+        return b
+else:
+    def _to_bytes (s):
+        return s
+
+    def _to_str (b):
+        return b
 
 
 class SCGIHandler (SocketServer.StreamRequestHandler):
@@ -64,11 +86,11 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
             chunk = None
             try:
                 to_read = length - len(info)
-                chunk = os.read (self.rfile.fileno(), to_read)
+                chunk = _to_str (os.read (self.rfile.fileno(), to_read))
                 if not len(chunk):
                     return info
                 info += chunk
-            except OSError, e:
+            except OSError as e:
                 if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINPROGRESS):
                     if chunk:
                         info += chunk
@@ -78,6 +100,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
                 raise
 
     def send(self, buf):
+        buf     = _to_bytes (buf)
         pending = len(buf)
         offset  = 0
 
@@ -89,7 +112,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
                 sent = os.write (self.wfile.fileno(), buf[offset:])
                 pending -= sent
                 offset  += sent
-            except OSError, e:
+            except OSError as e:
                 if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINPROGRESS):
                     time.sleep(0.001)
                     continue
@@ -102,9 +125,9 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
             if c == ':':
                 break
             elif not c:
-                raise IOError, 'Malformed netstring'
+                raise IOError ('Malformed netstring')
             size += c
-        return long(size)
+        return int(size)
 
     def __read_netstring (self):
         data = ""
@@ -112,11 +135,11 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         while size > 0:
             s = self.__safe_read(size)
             if not s:
-                raise IOError, 'Malformed netstring'
+                raise IOError ('Malformed netstring')
             data += s
             size -= len(s)
             if self.__safe_read(1) != ',':
-                raise IOError, 'Missing netstring terminator'
+                raise IOError ('Missing netstring terminator')
         return data
 
     def __read_env (self):
@@ -124,7 +147,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         items   = headers.split('\0')[:-1]
         itemsn  = len(items)
         if itemsn % 2 != 0:
-            raise Exception, 'Malformed headers'
+            raise Exception ('Malformed headers')
         for i in range(0, itemsn, 2):
             self.env[items[i]] = items[i+1]
 
@@ -132,7 +155,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         if self.post:
             return
 
-        if not self.env.has_key('CONTENT_LENGTH'):
+        if not 'CONTENT_LENGTH' in self.env:
             return
 
         length = int(self.env['CONTENT_LENGTH'])
@@ -144,7 +167,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         try:
             self.handle_request()
         except:
-            if sys.exc_type != SystemExit:
+            if sys.exc_info()[0] != SystemExit:
                 traceback.print_exc()  # Print the error
 
         try: # Closes wfile and rfile
@@ -230,7 +253,7 @@ class ThreadingTCPServer_Custom (ThreadingMixIn_Custom, SocketServer.TCPServer):
 
         # If none successfully bind report error
         if not s:
-            raise socket.error, "Could not create server socket"
+            raise socket.error ("Could not create server socket")
 
         self.socket = s
 

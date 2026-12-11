@@ -46,8 +46,8 @@ class Test (TestCollection):
         d1 = self.Mkdir (www, "vserver_case325_1")
         d2 = self.Mkdir (www, "vserver_case325_2")
 
-        self.WriteFile (d1, FILENAME, 0444, MAGIC1)
-        self.WriteFile (d2, FILENAME, 0444, MAGIC2)
+        self.WriteFile (d1, FILENAME, 0o444, MAGIC1)
+        self.WriteFile (d2, FILENAME, 0o444, MAGIC2)
 
         vars = {'DOMAIN': DOMAIN, 'd1': d1, 'd2': d2}
         self.conf = CONF % (vars)

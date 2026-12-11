@@ -2,8 +2,8 @@
 
 from base import *
 
-DIR      = "设为首"
-PATHINFO = "/Ĥēĺļŏ/Ŵőřļď"
+DIR      = utf8_str ("设为首")
+PATHINFO = utf8_str ("/Ĥēĺļŏ/Ŵőřļď")
 
 CONF = """
 vserver!1!rule!2420!match = directory
@@ -29,4 +29,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, "test", 0755, CGI_BASE)
+        self.WriteFile (d, "test", 0o755, CGI_BASE)

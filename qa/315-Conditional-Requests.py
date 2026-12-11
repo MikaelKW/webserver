@@ -21,7 +21,7 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        content = (MARKER * ((SIZE / len(MARKER)) + 1))[:SIZE]
-        f = self.WriteFile (d, "file", 0444, content)
+        content = (MARKER * ((SIZE // len(MARKER)) + 1))[:SIZE]
+        f = self.WriteFile (d, "file", 0o444, content)
         os.utime (f, (MTIME, MTIME))
 

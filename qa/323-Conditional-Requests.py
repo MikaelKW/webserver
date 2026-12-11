@@ -18,5 +18,5 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        f = self.WriteFile (d, "file", 0444, CONTENT)
+        f = self.WriteFile (d, "file", 0o444, CONTENT)
         os.utime (f, (MTIME, MTIME))

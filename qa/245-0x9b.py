@@ -4,7 +4,7 @@ import os
 from base import *
 
 DIR   = "0x9b_1"
-FILE  = "国"
+FILE  = utf8_str ("国")
 MAGIC = "0x9b is an ANSI escape.."
 
 class Test (TestBase):
@@ -17,4 +17,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, FILE, 0666, MAGIC)
+        self.WriteFile (d, FILE, 0o666, MAGIC)

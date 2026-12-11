@@ -1,7 +1,7 @@
 from base import *
 from util import *
 
-from cStringIO import StringIO
+from io import BytesIO
 import gzip
 from gzip import GzipFile
 
@@ -34,7 +34,7 @@ class Test (TestBase):
 
     def CustomTest (self):
         body_gz = self.reply[self.reply.find("\r\n\r\n")+4:]
-        body = gzip.GzipFile('','r',0,StringIO(body_gz)).read()
+        body = to_str (gzip.GzipFile('','r',0,BytesIO(to_bytes(body_gz))).read())
 
         if body != MAGIC:
             return -1
@@ -44,7 +44,7 @@ class Test (TestBase):
         d = self.Mkdir (www, DIR)
 
         g = gzip.open('%s/temp.gz'%(d), 'wb')
-        g.write(MAGIC)
+        g.write(to_bytes(MAGIC))
         g.close()
 
-        self.WriteFile (d, "file", 0755, CGI_BASE%("%s/temp.gz"%(d)))
+        self.WriteFile (d, "file", 0o755, CGI_BASE%("%s/temp.gz"%(d)))

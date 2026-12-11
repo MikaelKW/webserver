@@ -29,5 +29,5 @@ class Test (TestBase):
         ev = self.Mkdir (www, "test_326_evhost")
         d2 = self.Mkdir (ev,  "%s/example/com/326-qa.www.example/www/326-qa"%(ev))
 
-        self.WriteFile (d2, "file", 0444, MAGIC)
+        self.WriteFile (d2, "file", 0o444, MAGIC)
         self.conf = CONF % (d1, ev)

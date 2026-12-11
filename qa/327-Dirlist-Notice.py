@@ -38,14 +38,14 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, "NOTICE", 0444, NOTICE + "\n")
-        self.WriteFile (d, "file327", 0444, "x" * SIZE)
+        self.WriteFile (d, "NOTICE", 0o444, NOTICE + "\n")
+        self.WriteFile (d, "file327", 0o444, "x" * SIZE)
 
         # Theme with %notice% in both the header and the footer
         t = self.Mkdir (www, THEME)
-        self.WriteFile (t, "header.html", 0444, HEADER)
-        self.WriteFile (t, "entry.html",  0444, ENTRY)
-        self.WriteFile (t, "footer.html", 0444, FOOTER)
+        self.WriteFile (t, "header.html", 0o444, HEADER)
+        self.WriteFile (t, "entry.html",  0o444, ENTRY)
+        self.WriteFile (t, "footer.html", 0o444, FOOTER)
 
         # The theme name is appended to the themes directory
         theme = "../" * 32 + os.path.abspath(t).lstrip("/")

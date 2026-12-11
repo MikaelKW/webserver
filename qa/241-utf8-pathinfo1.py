@@ -3,7 +3,7 @@
 from base import *
 
 DIR      = "utf8-pathinfo1"
-PATHINFO = "/ḈḨeṜṒḲḚḜ/supports/ṷẗḟ8"
+PATHINFO = utf8_str ("/ḈḨeṜṒḲḚḜ/supports/ṷẗḟ8")
 
 CONF = """
 vserver!1!rule!2410!match = directory
@@ -29,4 +29,4 @@ class Test (TestBase):
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
-        self.WriteFile (d, "test", 0755, CGI_BASE)
+        self.WriteFile (d, "test", 0o755, CGI_BASE)

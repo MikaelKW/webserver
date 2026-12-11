@@ -9,10 +9,10 @@
 # This file is distributed under the GPL license.
 
 import os
-import imp
 import sys
 import time
 import types
+import errno
 import socket
 import string
 import tempfile
@@ -26,11 +26,31 @@ def importfile(path):
     filename = os.path.basename(path)
     name, ext = os.path.splitext(filename)
 
+    if PY3:
+        import importlib.util
+        spec   = importlib.util.spec_from_file_location (name, path)
+        module = importlib.util.module_from_spec (spec)
+        spec.loader.exec_module (module)
+        return module
+
+    import imp
     file = open(path, 'r')
     module = imp.load_module(name, file, path, (ext, 'r', imp.PY_SOURCE))
     file.close()
 
     return module
+
+
+def _ssl_wrap (s):
+    # Python 2 still has the old socket.ssl() interface
+    if hasattr (socket, 'ssl'):
+        return socket.ssl (s)
+
+    import ssl
+    ctx = ssl.SSLContext (ssl.PROTOCOL_SSLv23)
+    ctx.check_hostname = False
+    ctx.verify_mode    = ssl.CERT_NONE
+    return ctx.wrap_socket (s)
 
 
 class TestBase:
@@ -61,7 +81,8 @@ class TestBase:
                     return self.ssl.read (DEFAULT_READ)
                 else:
                     return s.recv (DEFAULT_READ)
-            except socket.error, (err, strerr):
+            except socket.error as e:
+                err = e.args[0]
                 if err == errno.EAGAIN or \
                    err == errno.EWOULDBLOCK or \
                    err == errno.EINPROGRESS:
@@ -74,12 +95,12 @@ class TestBase:
 
             try:
                 s = socket.socket(af, socktype, proto)
-            except socket.error, msg:
+            except socket.error:
                 continue
 
             try:
                 s.connect(sa)
-            except socket.error, msg:
+            except socket.error:
                 s.close()
                 s = None
                 continue
@@ -90,13 +111,14 @@ class TestBase:
 
         if self.is_ssl:
             try:
-                self.ssl = socket.ssl (s)
-            except Exception, e:
+                self.ssl = _ssl_wrap (s)
+            except Exception as e:
                 raise Exception("Couldn't handshake SSL: "+str(e))
 
         request = self.request + "\r\n"
         if self.post is not None:
             request += self.post
+        request = to_bytes (request)
 
         if self.ssl:
             n = self.ssl.write (request)
@@ -107,12 +129,12 @@ class TestBase:
         while True:
             try:
                 d = self._safe_read (s)
-            except Exception, e:
+            except Exception:
                 d = ''
 
             if not len(d):
                 break
-            self.reply += d
+            self.reply += to_str (d)
 
         s.close()
 
@@ -140,8 +162,8 @@ class TestBase:
 
     def _check_result_expected_item (self, item):
         if item.startswith("file:"):
-            f = open (item[5:])
-            error = not f.read() in self.reply
+            f = open (item[5:], 'rb')
+            error = not to_str (f.read()) in self.reply
             f.close
             if error:
                 return -1
@@ -151,8 +173,8 @@ class TestBase:
 
     def _check_result_forbidden_item (self, item):
         if item.startswith("file:"):
-            f = open (item[5:])
-            error = f.read() in self.reply
+            f = open (item[5:], 'rb')
+            error = to_str (f.read()) in self.reply
             f.close
             if error:
                 return -1
@@ -165,11 +187,11 @@ class TestBase:
             return -1
 
         if self.expected_content != None:
-            if type(self.expected_content) in (types.StringType, types.UnicodeType):
+            if isinstance (self.expected_content, string_types):
                 r = self._check_result_expected_item (self.expected_content)
                 if r == -1:
                     return -1
-            elif type(self.expected_content) == types.ListType:
+            elif type(self.expected_content) == list:
                 for entry in self.expected_content:
                     r = self._check_result_expected_item (entry)
                     if r == -1:
@@ -179,11 +201,11 @@ class TestBase:
 
 
         if self.forbidden_content != None:
-            if type(self.forbidden_content) in (types.StringType, types.UnicodeType):
+            if isinstance (self.forbidden_content, string_types):
                 r = self._check_result_forbidden_item (self.forbidden_content)
                 if r == -1:
                     return -1
-            elif type(self.forbidden_content) == types.ListType:
+            elif type(self.forbidden_content) == list:
                 for entry in self.forbidden_content:
                     r = self._check_result_forbidden_item (entry)
                     if r == -1:
@@ -242,9 +264,9 @@ class TestBase:
         if self.conf is not None:
             src += "\tConfig   = %s\n" % (self.conf)
 
-        header_full = string.split (self.reply,  "\r\n\r\n")[0]
-        headers     = string.split (header_full, "\r\n")
-        requests    = string.split (self.request, "\r\n")
+        header_full = self.reply.split ("\r\n\r\n")[0]
+        headers     = header_full.split ("\r\n")
+        requests    = self.request.split ("\r\n")
 
         src += "\tRequest  = %s\n" % (requests[0])
         for request in requests[1:]:
@@ -276,29 +298,31 @@ class TestBase:
 
         return src
 
-    def Mkdir (self, www, dir, mode=0777):
-        fulldir = os.path.join (www, dir)
+    # Paths and contents go to the file system as bytes, so that names
+    # and data with non-ASCII bytes are the same on Python 2 and 3.
+    def Mkdir (self, www, dir, mode=0o777):
+        fulldir = os.path.join (to_bytes(www), to_bytes(dir))
         os.makedirs(fulldir, mode)
-        return fulldir
+        return to_str(fulldir)
 
-    def WriteFile (self, www, filename, mode=0444, content=''):
+    def WriteFile (self, www, filename, mode=0o444, content=''):
         assert(type(mode) == int)
 
-        fullpath = os.path.join (www, filename)
-        f = open (fullpath, 'w')
-        f.write (content)
+        fullpath = os.path.join (to_bytes(www), to_bytes(filename))
+        f = open (fullpath, 'wb')
+        f.write (to_bytes(content))
         f.close()
         os.chmod(fullpath, mode)
-        return fullpath
+        return to_str(fullpath)
 
     def SymLink (self, source, target):
-        os.symlink (source, target)
+        os.symlink (to_bytes(source), to_bytes(target))
 
     def CopyFile (self, src, dst):
-        open (dst, 'w').write (open (src, 'r').read())
+        open (to_bytes(dst), 'wb').write (open (to_bytes(src), 'rb').read())
 
     def Remove (self, www, filename):
-        fullpath = os.path.join (www, filename)
+        fullpath = os.path.join (to_bytes(www), to_bytes(filename))
         if os.path.isfile(fullpath):
             os.unlink (fullpath)
         else:
@@ -312,8 +336,8 @@ class TestBase:
             name = self.tmp + "/%s" % (letters_random(40))
             if not os.path.exists(name): break
 
-        f = open (name, "w+")
-        f.write (content)
+        f = open (name, "wb+")
+        f.write (to_bytes(content))
         f.close()
         return name
 
@@ -352,22 +376,22 @@ class TestBase:
                 from md5 import md5
 
             md5obj = md5()
-            md5obj.update("%s:%s:%s" % (user, realm, passwd))
+            md5obj.update(to_bytes("%s:%s:%s" % (user, realm, passwd)))
             a1 = md5obj.hexdigest()
 
             md5obj = md5()
-            md5obj.update("%s:%s" % (method, url))
+            md5obj.update(to_bytes("%s:%s" % (method, url)))
             ha2 = md5obj.hexdigest()
 
             md5obj = md5()
-            md5obj.update("%s:%s:" % (a1, nonce))
+            md5obj.update(to_bytes("%s:%s:" % (a1, nonce)))
 
             if qop != None:
-                md5obj.update("%s:" %(nc))
-                md5obj.update("%s:" %(cnonce))
-                md5obj.update("%s:" %(qop))
+                md5obj.update(to_bytes("%s:" %(nc)))
+                md5obj.update(to_bytes("%s:" %(cnonce)))
+                md5obj.update(to_bytes("%s:" %(qop)))
 
-            md5obj.update(ha2)
+            md5obj.update(to_bytes(ha2))
             final = md5obj.hexdigest()
 
             return final

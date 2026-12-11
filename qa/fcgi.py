@@ -53,20 +53,46 @@ import sys
 import os
 import signal
 import struct
-import cStringIO as StringIO
+try:
+    import cStringIO as StringIO
+except ImportError:
+    import io as StringIO
 import select
 import socket
 import errno
 import traceback
 
 try:
-    import thread
+    try:
+        import thread
+    except ImportError:
+        import _thread as thread
     import threading
     thread_available = True
 except ImportError:
     import dummy_thread as thread
     import dummy_threading as threading
     thread_available = False
+
+# Python 2 and 3: record data is handled as 'str'. On Python 3 it is
+# converted to and from bytes with Latin-1 at the socket and struct
+# boundaries, which maps every byte to one character.
+if sys.version_info[0] >= 3:
+    def _to_bytes(s):
+        if isinstance(s, str):
+            return s.encode('latin-1')
+        return s
+
+    def _to_str(b):
+        if isinstance(b, bytes):
+            return b.decode('latin-1')
+        return b
+else:
+    def _to_bytes(s):
+        return s
+
+    def _to_str(b):
+        return b
 
 # Apparently 2.3 doesn't define SHUT_WR? Assume it is 1 in this case.
 if not hasattr(socket, 'SHUT_WR'):
@@ -407,14 +433,14 @@ def decode_pair(s, pos=0):
     """
     nameLength = ord(s[pos])
     if nameLength & 128:
-        nameLength = struct.unpack('!L', s[pos:pos+4])[0] & 0x7fffffff
+        nameLength = struct.unpack('!L', _to_bytes(s[pos:pos+4]))[0] & 0x7fffffff
         pos += 4
     else:
         pos += 1
 
     valueLength = ord(s[pos])
     if valueLength & 128:
-        valueLength = struct.unpack('!L', s[pos:pos+4])[0] & 0x7fffffff
+        valueLength = struct.unpack('!L', _to_bytes(s[pos:pos+4]))[0] & 0x7fffffff
         pos += 4
     else:
         pos += 1
@@ -436,13 +462,13 @@ def encode_pair(name, value):
     if nameLength < 128:
         s = chr(nameLength)
     else:
-        s = struct.pack('!L', nameLength | 0x80000000L)
+        s = _to_str(struct.pack('!L', nameLength | 0x80000000))
 
     valueLength = len(value)
     if valueLength < 128:
         s += chr(valueLength)
     else:
-        s += struct.pack('!L', valueLength | 0x80000000L)
+        s += _to_str(struct.pack('!L', valueLength | 0x80000000))
 
     return s + name + value
 
@@ -469,9 +495,9 @@ class Record(object):
         recvLen = 0
         while length:
             try:
-                data = sock.recv(length)
-            except socket.error, e:
-                if e[0] == errno.EAGAIN:
+                data = _to_str(sock.recv(length))
+            except socket.error as e:
+                if e.args[0] == errno.EAGAIN:
                     select.select([sock], [], [])
                     continue
                 else:
@@ -496,7 +522,7 @@ class Record(object):
             raise EOFError
 
         self.version, self.type, self.requestId, self.contentLength, \
-                      self.paddingLength = struct.unpack(FCGI_Header, header)
+                      self.paddingLength = struct.unpack(FCGI_Header, _to_bytes(header))
 
         if __debug__: _debug(9, 'read: fd = %d, type = %d, requestId = %d, '
                              'contentLength = %d' %
@@ -523,12 +549,13 @@ class Record(object):
         """
         Writes data to a socket and does not return until all the data is sent.
         """
+        data = _to_bytes(data)
         length = len(data)
         while length:
             try:
                 sent = sock.send(data)
-            except socket.error, e:
-                if e[0] == errno.EAGAIN:
+            except socket.error as e:
+                if e.args[0] == errno.EAGAIN:
                     select.select([], [sock], [])
                     continue
                 else:
@@ -546,9 +573,9 @@ class Record(object):
                              (sock.fileno(), self.type, self.requestId,
                               self.contentLength))
 
-        header = struct.pack(FCGI_Header, self.version, self.type,
-                             self.requestId, self.contentLength,
-                             self.paddingLength)
+        header = _to_str(struct.pack(FCGI_Header, self.version, self.type,
+                                     self.requestId, self.contentLength,
+                                     self.paddingLength))
         self._sendall(sock, header)
         if self.contentLength:
             self._sendall(sock, self.contentData)
@@ -592,7 +619,7 @@ class Request(object):
         self._flush()
         self._end(appStatus, protocolStatus)
 
-    def _end(self, appStatus=0L, protocolStatus=FCGI_REQUEST_COMPLETE):
+    def _end(self, appStatus=0, protocolStatus=FCGI_REQUEST_COMPLETE):
         self._conn.end_request(self, appStatus, protocolStatus)
 
     def _flush(self):
@@ -615,7 +642,7 @@ class CGIRequest(Request):
         self.stderr = sys.stderr
         self.data = StringIO.StringIO()
 
-    def _end(self, appStatus=0L, protocolStatus=FCGI_REQUEST_COMPLETE):
+    def _end(self, appStatus=0, protocolStatus=FCGI_REQUEST_COMPLETE):
         sys.exit(appStatus)
 
     def _flush(self):
@@ -664,8 +691,8 @@ class Connection(object):
                 self.process_input()
             except EOFError:
                 break
-            except (select.error, socket.error), e:
-                if e[0] == errno.EBADF: # Socket was closed by Request.
+            except (select.error, socket.error) as e:
+                if e.args[0] == errno.EBADF: # Socket was closed by Request.
                     break
                 raise
 
@@ -714,7 +741,7 @@ class Connection(object):
         """
         rec.write(self._sock)
 
-    def end_request(self, req, appStatus=0L,
+    def end_request(self, req, appStatus=0,
                     protocolStatus=FCGI_REQUEST_COMPLETE, remove=True):
         """
         End a Request.
@@ -725,8 +752,8 @@ class Connection(object):
         Connection (run() returns).
         """
         rec = Record(FCGI_END_REQUEST, req.requestId)
-        rec.contentData = struct.pack(FCGI_EndRequestBody, appStatus,
-                                      protocolStatus)
+        rec.contentData = _to_str(struct.pack(FCGI_EndRequestBody, appStatus,
+                                              protocolStatus))
         rec.contentLength = FCGI_EndRequestBody_LEN
         self.writeRecord(rec)
 
@@ -755,7 +782,7 @@ class Connection(object):
 
     def _do_begin_request(self, inrec):
         """Handle an FCGI_BEGIN_REQUEST from the web server."""
-        role, flags = struct.unpack(FCGI_BeginRequestBody, inrec.contentData)
+        role, flags = struct.unpack(FCGI_BeginRequestBody, _to_bytes(inrec.contentData))
 
         req = self.server.request_class(self, self._inputStreamClass)
         req.requestId, req.role, req.flags = inrec.requestId, role, flags
@@ -763,7 +790,7 @@ class Connection(object):
 
         if not self._multiplexed and self._requests:
             # Can't multiplex requests.
-            self.end_request(req, 0L, FCGI_CANT_MPX_CONN, remove=False)
+            self.end_request(req, 0, FCGI_CANT_MPX_CONN, remove=False)
         else:
             self._requests[inrec.requestId] = req
 
@@ -813,7 +840,7 @@ class Connection(object):
     def _do_unknown_type(self, inrec):
         """Handle an unknown request type. Respond accordingly."""
         outrec = Record(FCGI_UNKNOWN_TYPE)
-        outrec.contentData = struct.pack(FCGI_UnknownTypeBody, inrec.type)
+        outrec.contentData = _to_str(struct.pack(FCGI_UnknownTypeBody, inrec.type))
         outrec.contentLength = FCGI_UnknownTypeBody_LEN
         self.writeRecord(rec)
 
@@ -854,7 +881,7 @@ class MultiplexedConnection(Connection):
         finally:
             self._lock.release()
 
-    def end_request(self, req, appStatus=0L,
+    def end_request(self, req, appStatus=0,
                     protocolStatus=FCGI_REQUEST_COMPLETE, remove=True):
         self._lock.acquire()
         try:
@@ -990,11 +1017,11 @@ class Server(object):
                                  socket.SOCK_STREAM)
             try:
                 sock.getpeername()
-            except socket.error, e:
-                if e[0] == errno.ENOTSOCK:
+            except socket.error as e:
+                if e.args[0] == errno.ENOTSOCK:
                     # Not a socket, assume CGI context.
                     isFCGI = False
-                elif e[0] != errno.ENOTCONN:
+                elif e.args[0] != errno.ENOTCONN:
                     raise
 
             # FastCGI/CGI discrimination is broken on Mac OS X.
@@ -1063,8 +1090,8 @@ class Server(object):
         """
         web_server_addrs = os.environ.get('FCGI_WEB_SERVER_ADDRS')
         if web_server_addrs is not None:
-            web_server_addrs = map(lambda x: x.strip(),
-                                   web_server_addrs.split(','))
+            web_server_addrs = [x.strip() for x in
+                                web_server_addrs.split(',')]
 
         sock = self._setupSocket()
 
@@ -1077,16 +1104,16 @@ class Server(object):
         while self._keepGoing:
             try:
                 r, w, e = select.select([sock], [], [], timeout)
-            except select.error, e:
-                if e[0] == errno.EINTR:
+            except select.error as e:
+                if e.args[0] == errno.EINTR:
                     continue
                 raise
 
             if r:
                 try:
                     clientSock, addr = sock.accept()
-                except socket.error, e:
-                    if e[0] in (errno.EINTR, errno.EAGAIN):
+                except socket.error as e:
+                    if e.args[0] in (errno.EINTR, errno.EAGAIN):
                         continue
                     raise
 
@@ -1131,7 +1158,7 @@ class Server(object):
         is passed at initialization time, this must be implemented by
         a subclass.
         """
-        raise NotImplementedError, self.__class__.__name__ + '.handler'
+        raise NotImplementedError(self.__class__.__name__ + '.handler')
 
     def error(self, req):
         """
@@ -1156,7 +1183,7 @@ class WSGIServer(Server):
 
         Set multithreaded to False if your application is not MT-safe.
         """
-        if kw.has_key('handler'):
+        if 'handler' in kw:
             del kw['handler'] # Doesn't make sense to let this through
         super(WSGIServer, self).__init__(**kw)
 
@@ -1209,6 +1236,7 @@ class WSGIServer(Server):
         result = None
 
         def write(data):
+            data = _to_str(data)
             assert type(data) is str, 'write() argument must be string'
             assert headers_set, 'write() before start_response()'
 
@@ -1240,7 +1268,7 @@ class WSGIServer(Server):
                 try:
                     if headers_sent:
                         # Re-raise if too late
-                        raise exc_info[0], exc_info[1], exc_info[2]
+                        raise exc_info[1]
                 finally:
                     exc_info = None # avoid dangling circular ref
             else:
@@ -1273,8 +1301,8 @@ class WSGIServer(Server):
                 finally:
                     if hasattr(result, 'close'):
                         result.close()
-            except socket.error, e:
-                if e[0] != errno.EPIPE:
+            except socket.error as e:
+                if e.args[0] != errno.EPIPE:
                     raise # Don't let EPIPE propagate beyond server
         finally:
             if not self.multithreaded:
@@ -1284,9 +1312,9 @@ class WSGIServer(Server):
 
     def _sanitizeEnv(self, environ):
         """Ensure certain values are present, if required by WSGI."""
-        if not environ.has_key('SCRIPT_NAME'):
+        if not 'SCRIPT_NAME' in environ:
             environ['SCRIPT_NAME'] = ''
-        if not environ.has_key('PATH_INFO'):
+        if not 'PATH_INFO' in environ:
             environ['PATH_INFO'] = ''
 
         # If any of these are missing, it probably signifies a broken
@@ -1295,7 +1323,7 @@ class WSGIServer(Server):
                              ('SERVER_NAME', 'localhost'),
                              ('SERVER_PORT', '80'),
                              ('SERVER_PROTOCOL', 'HTTP/1.0')]:
-            if not environ.has_key(name):
+            if not name in environ:
                 environ['wsgi.errors'].write('%s: missing FastCGI param %s '
                                              'required by WSGI!\n' %
                                              (self.__class__.__name__, name))
@@ -1310,11 +1338,14 @@ if __name__ == '__main__':
               '<body>\n' \
               '<p>Hello World!</p>\n' \
               '<table border="1">'
-        names = environ.keys()
-        names.sort()
+        try:
+            from html import escape
+        except ImportError:
+            from cgi import escape
+        names = sorted(environ.keys())
         for name in names:
             yield '<tr><td>%s</td><td>%s</td></tr>\n' % (
-                name, cgi.escape(`environ[name]`))
+                name, escape(repr(environ[name])))
 
         form = cgi.FieldStorage(fp=environ['wsgi.input'], environ=environ,
                                 keep_blank_values=1)

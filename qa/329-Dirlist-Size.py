@@ -36,12 +36,12 @@ class Test (TestBase):
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
         for (s, n, u) in FILES:
-            self.WriteFile (d, "file329_%d" %(s), 0444, "x" * s)
+            self.WriteFile (d, "file329_%d" %(s), 0o444, "x" * s)
 
         t = self.Mkdir (www, THEME)
-        self.WriteFile (t, "header.html", 0444, HEADER)
-        self.WriteFile (t, "entry.html",  0444, ENTRY)
-        self.WriteFile (t, "footer.html", 0444, FOOTER)
+        self.WriteFile (t, "header.html", 0o444, HEADER)
+        self.WriteFile (t, "entry.html",  0o444, ENTRY)
+        self.WriteFile (t, "footer.html", 0o444, FOOTER)
 
         # The theme name is appended to the themes directory
         theme = "../" * 32 + os.path.abspath(t).lstrip("/")
