@@ -1,3 +1,5 @@
+from __future__ import print_function
+
 HELP_PRINT_PARAMETERS = """
 Cherokee QA test suit
 Usage: %s [parameters] [tests]
@@ -31,4 +33,4 @@ Report bugs to http://bugs.cherokee-project.com/
 
 def help_print_parameters():
     from sys import argv
-    print HELP_PRINT_PARAMETERS % (argv[0])
+    print (HELP_PRINT_PARAMETERS % (argv[0]))

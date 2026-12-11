@@ -1,8 +1,44 @@
 # -*- coding: utf-8 -*-
 
-import os, sys, time, random, fcntl, socket, math
+from __future__ import print_function
+
+import os, sys, time, random, fcntl, socket, math, functools
 
 from conf import *
+
+# Python 2 and 3: requests, replies and file contents are handled as
+# 'str' in the tests. On Python 3 they are converted to and from bytes
+# with Latin-1, which maps every byte to one character and back.
+PY3 = sys.version_info[0] >= 3
+
+if PY3:
+    string_types = (str,)
+    xrange       = range
+
+    def to_bytes (s):
+        if isinstance (s, str):
+            return s.encode ('latin-1')
+        return s
+
+    def to_str (b):
+        if isinstance (b, bytes):
+            return b.decode ('latin-1')
+        return b
+
+    # UTF-8 text written in a test, as the 'str' of its UTF-8 bytes
+    def utf8_str (s):
+        return s.encode ('utf-8').decode ('latin-1')
+else:
+    string_types = (str, unicode)
+
+    def to_bytes (s):
+        return s
+
+    def to_str (b):
+        return b
+
+    def utf8_str (s):
+        return s
 
 term = os.getenv("TERM")
 if term and \
@@ -24,7 +60,7 @@ def count_down (msg, nsecs, nl=True):
         sys.stdout.flush()
         time.sleep(1)
     if nl:
-        print
+        print()
 
 def str_random_generate (n):
     c = ""
@@ -167,7 +203,7 @@ def look_for_exec_in_path (name):
 
 
 def print_key (key, val):
-    print "%10s: %s" % (key, val)
+    print ("%10s: %s" % (key, val))
 
 
 __free_port = 5000
@@ -238,7 +274,7 @@ def cherokee_build_info_has (filter, module):
 def cherokee_has_plugin (module):
     # Check for the dynamic plug-in
     try:
-        mods = filter(lambda x: module in x, os.listdir(CHEROKEE_PLUGINDIR))
+        mods = [x for x in os.listdir(CHEROKEE_PLUGINDIR) if module in x]
         if len(mods) >= 1:
             return True
     except:
@@ -248,7 +284,7 @@ def cherokee_has_plugin (module):
 
 def print_sec (content):
     fcntl.flock (sys.stdout, fcntl.LOCK_EX)
-    print content
+    print (content)
     fcntl.flock (sys.stdout, fcntl.LOCK_UN)
 
 def ip_is_private(ip):
@@ -271,10 +307,10 @@ def figure_public_ip():
             return  1
 
         # Default
-        return cmp(x,y)
+        return (x > y) - (x < y)
 
     ips = socket.gethostbyname_ex (socket.gethostname())[2]
-    ips.sort(ip_cmp)
+    ips.sort(key=functools.cmp_to_key(ip_cmp))
     return ips[0]
 
 
@@ -308,6 +344,8 @@ def chunk_encode (txt, size=None, pieces=None):
 import copy
 import types
 
-def _deepcopy_method(x, memo):
-    return type(x)(x.im_func, copy.deepcopy(x.im_self, memo), x.im_class)
-copy._deepcopy_dispatch[types.MethodType] = _deepcopy_method
+# Python 3 copies instance methods itself.
+if not PY3:
+    def _deepcopy_method(x, memo):
+        return type(x)(x.im_func, copy.deepcopy(x.im_self, memo), x.im_class)
+    copy._deepcopy_dispatch[types.MethodType] = _deepcopy_method
