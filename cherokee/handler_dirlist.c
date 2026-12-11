@@ -1135,18 +1135,25 @@ render_file (cherokee_handler_dirlist_t *dhdl, cherokee_buffer_t *buffer, file_e
 			VTMP_SUBSTITUTE_TOKEN ("%size_unit%", NULL);
 			VTMP_SUBSTITUTE_TOKEN ("%size%", "-");
 		} else {
+			char *num;
 			char *unit;
 
 			cherokee_buffer_clean (tmp);
 			cherokee_buffer_ensure_size (tmp, 8);
 			cherokee_buffer_add_fsize (tmp, file->stat.st_size);
 
-			unit = tmp->buf;
-			while ((*unit >= '0')  && (*unit <= '9')) unit++;
+			/* The size may be padded with spaces (" 15K") or
+			 * have a decimal part ("1.5K")
+			 */
+			num = tmp->buf;
+			while (*num == ' ') num++;
+
+			unit = num;
+			while (((*unit >= '0') && (*unit <= '9')) || (*unit == '.')) unit++;
 
 			VTMP_SUBSTITUTE_TOKEN ("%size_unit%", unit);
 			*unit = '\0';
-			VTMP_SUBSTITUTE_TOKEN ("%size%", tmp->buf);
+			VTMP_SUBSTITUTE_TOKEN ("%size%", num);
 		}
 	}
 
