@@ -22,12 +22,19 @@
 
 import os
 import tempfile
-from cgi import FieldStorage
+try:
+    from cgi import FieldStorage
+except ImportError:
+    # Python 3.13 and later have no cgi module, and no FieldStorage
+    # class to read uploads with. cherokee-admin does not use uploads.
+    class FieldStorage:
+        def __init__ (self, *args, **kwargs):
+            raise NotImplementedError ("File uploads need the cgi module")
 
-from Box import Box
-from Button import Button
-from RawHTML import RawHTML
-from Server import publish, get_scgi
+from .Box import Box
+from .Button import Button
+from .RawHTML import RawHTML
+from .Server import publish, get_scgi
 
 HEADERS = [
     '<script type="text/javascript" src="/CTK/js/ajaxupload.3.6.js"></script>'
@@ -65,7 +72,7 @@ new AjaxUpload (button, {
 # The internal POST Receiver and Storage classes are imported from
 # CTK.Uploader().
 #
-from Uploader import UploadRequest
+from .Uploader import UploadRequest
 
 
 class AjaxUpload_Generic (Box):

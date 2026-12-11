@@ -409,7 +409,7 @@ class Render:
 
                 dialog = CTK.Dialog ({'title': _('Do you really want to remove it?'), 'width': 480})
                 dialog.AddButton (_('Cancel'), "close")
-                dialog.AddButton (_('Remove'), CTK.JS.Ajax (URL_APPLY, async=False,
+                dialog.AddButton (_('Remove'), CTK.JS.Ajax (URL_APPLY, asynchronous=False,
                                                             data    = actions,
                                                             success = dialog.JS_to_close() + \
                                                                       refresh.JS_to_refresh()))

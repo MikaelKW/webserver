@@ -223,7 +223,7 @@ class Render:
                     # Remove
                     dialog = CTK.Dialog ({'title': _('Do you really want to remove it?'), 'width': 480})
                     dialog.AddButton (_('Cancel'), "close")
-                    dialog.AddButton (_('Remove'), CTK.JS.Ajax (url_apply, async=False,
+                    dialog.AddButton (_('Remove'), CTK.JS.Ajax (url_apply, asynchronous=False,
                                                                 data    = {'vserver!%s!rule!%s'%(vsrv_num, r):''},
                                                                 success = dialog.JS_to_close() + \
                                                                           refresh.JS_to_refresh()))
@@ -238,7 +238,7 @@ class Render:
 
                     disabled = CTK.ToggleButtonOnOff (not is_disabled)
                     disabled.bind ('changed',
-                                   CTK.JS.Ajax (url_apply, async=True,
+                                   CTK.JS.Ajax (url_apply, asynchronous=True,
                                                 data = '{"vserver!%s!rule!%s!disabled": event.value}'%(vsrv_num,r)))
                     disabled.bind ('changed',
                                    "$(this).parents('.row_content').toggleClass('rule-inactive');")
@@ -250,7 +250,7 @@ class Render:
                                               CTK.Box({'class': 'final-off'}, CTK.RawHTML(_('Non Final'))),
                                               is_final)
                     final.bind ('changed',
-                                CTK.JS.Ajax (url_apply, async=True,
+                                CTK.JS.Ajax (url_apply, asynchronous=True,
                                              data = '{"vserver!%s!rule!%s!match!final": parseInt(event.value)?"0":"1"}'%(vsrv_num,r)))
 
                     # Actions

@@ -20,8 +20,12 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import copy
-import types
+from functools import reduce
+
+from .compat import PY3, cmp, sort_cmp, open_text
 
 class ConfigNode (object):
     def __init__ (self):
@@ -129,7 +133,7 @@ class ConfigNode (object):
     def serialize (self, path=''):
         content = ''
         if self._val is not None:
-            if type(self._val) == types.BooleanType:
+            if type(self._val) == bool:
                 val = str(int(self._val))
             else:
                 val = str(self._val)
@@ -162,10 +166,10 @@ class ConfigNode (object):
         return len(self._child) > 0
 
     def keys (self):
-        return self._child.keys()
+        return list(self._child.keys())
 
     def __contains__ (self, key):
-        return key in self._child.keys()
+        return key in list(self._child.keys())
 
     def __cmp__ (self, other):
         if self._val != other._val:
@@ -186,6 +190,20 @@ class ConfigNode (object):
                 return re
 
         return 0
+
+    if PY3:
+        # Python 3 does not use __cmp__() for comparisons
+        def __eq__ (self, other):
+            if not isinstance (other, ConfigNode):
+                return NotImplemented
+            return self.__cmp__ (other) == 0
+
+        def __ne__ (self, other):
+            if not isinstance (other, ConfigNode):
+                return NotImplemented
+            return self.__cmp__ (other) != 0
+
+        __hash__ = object.__hash__
 
 
 class Config:
@@ -208,7 +226,7 @@ class Config:
         initialization."""
         # Load and Parse
         try:
-            f = open (self.file, "r")
+            f = open_text (self.file, "r")
         except:
             pass
         else:
@@ -242,7 +260,7 @@ class Config:
                 path, value = line.split (" = ", 1)
             except:
                 msg = _("ERROR: Couldn't unpack '%s'")
-                print msg % (line)
+                print(msg % (line))
                 raise
 
             node = self._create_path (path)
@@ -287,7 +305,7 @@ class Config:
             self._create_path (parent_path)
             parent, parent_path, child_name = self._get_parent_node (path)
 
-        if not parent._child.has_key(child_name):
+        if child_name not in parent._child:
             parent._create_path(child_name)
 
         parent._child[child_name] = config_node
@@ -322,10 +340,10 @@ class Config:
     def __delitem__ (self, path):
         if '!' in path:
             parent, parent_path, child_name = self._get_parent_node (path)
-            if parent and parent._child.has_key(child_name):
+            if parent and child_name in parent._child:
                 del (parent._child[child_name])
         else:
-            if path in self.root.keys():
+            if path in list(self.root.keys()):
                 del (self.root[path])
 
     def keys (self, path):
@@ -333,7 +351,7 @@ class Config:
         tmp = self[path]
         if not tmp:
             return []
-        return tmp.keys()
+        return list(tmp.keys())
 
     def pop (self, key):
         """Pop an element from the configuration tree given by
@@ -374,8 +392,8 @@ class Config:
             return cmp(x,y)
 
         tmp = self.root.serialize().split('\n')
-        tmp.sort(sorter)
-        return '\n'.join (filter (lambda x: len(x) > 1, tmp))
+        sort_cmp (tmp, sorter)
+        return '\n'.join ([x for x in tmp if len(x) > 1])
 
     def save (self):
         """Save current configuration tree into the file specified on
@@ -383,18 +401,18 @@ class Config:
         extension if possible."""
         # Try to make a copy
         try:
-            t = open (self.file+'.backup', 'w+')
-            s = open (self.file, 'r')
+            t = open_text (self.file+'.backup', 'w+')
+            s = open_text (self.file, 'r')
             t.write (s.read())
             t.close()
             s.close()
         except:
-            print _("Could not copy configuration to ") + self.file + '.backup'
+            print(_("Could not copy configuration to ") + self.file + '.backup')
 
         # Write the new one
         cfg = self.serialize()
 
-        t = open (self.file, 'w+')
+        t = open_text (self.file, 'w+')
         t.write (cfg)
         t.close()
 
@@ -441,7 +459,7 @@ class Config:
         """Reenumerate the branch given by the 'pre' prefix for
         normalization. An optional step can be provided."""
         keys = self.keys(pre)
-        keys.sort (lambda x,y: cmp(int(x),int(y)))
+        keys.sort (key=int)
 
         del (self['tmp!normalize'])
 
@@ -459,7 +477,7 @@ class Config:
         all at once. This is an in-memory operation. Manual steps must
         be taken to update the configuration file if needed."""
         lines = [l.strip() for l in chunk.split('\n')]
-        lines = filter (lambda x: len(x) and x[0] != '#', lines)
+        lines = [x for x in lines if len(x) and x[0] != '#']
 
         for line in lines:
             left, right = line.split (" = ", 2)

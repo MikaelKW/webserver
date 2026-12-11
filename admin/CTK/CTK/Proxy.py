@@ -20,11 +20,12 @@
 # 02110-1301, USA.
 #
 
-from consts import *
-from Box import Box
-from Server import publish, get_scgi
+from .consts import *
+from .Box import Box
+from .Server import publish, get_scgi
 
-from httplib import HTTPConnection
+from .compat import httplib, to_str
+HTTPConnection = httplib.HTTPConnection
 
 
 JAVASCRIPT = """
@@ -49,7 +50,7 @@ class ProxyRequest:
       conn = HTTPConnection (host)
       conn.request ("GET", req)
       r = conn.getresponse()
-      return r.read()
+      return to_str(r.read())
 
 
 class Proxy (Box):

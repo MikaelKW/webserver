@@ -20,19 +20,21 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import sys
-import imp
 import string
 import traceback
 
-from consts import *
-from Widget import Widget
-from Container import Container
-from Combobox import ComboCfg
-from Server import cfg, publish, post, get_server
-from PageCleaner import Postprocess
-from Help import HelpEntry, HelpGroup
+from .consts import *
+from .Widget import Widget
+from .Container import Container
+from .Combobox import ComboCfg
+from .Server import cfg, publish, post, get_server
+from .PageCleaner import Postprocess
+from .Help import HelpEntry, HelpGroup
+from .compat import load_source, load_compiled
 
 
 SELECTOR_CHANGED_JS = """
@@ -80,7 +82,7 @@ class Plugin (Container):
 class PluginInstanceProxy:
     def __call__ (self, key, modules, **kwargs):
         # Update the configuration
-        if not key in post.keys():
+        if not key in list(post.keys()):
             return ''
 
         new_val = post.get_val (key)
@@ -107,7 +109,7 @@ class PluginInstanceProxy:
 class PluginSelector (Widget):
     def __init__ (self, key, modules, **kwargs):
         def key_to_url (key):
-            return ''.join ([('_',c)[c in string.letters + string.digits] for c in key])
+            return ''.join ([('_',c)[c in string.ascii_letters + string.digits] for c in key])
 
         Widget.__init__ (self)
 
@@ -181,15 +183,15 @@ def load_module_pyc (fullpath_pyc, namespace, use_cache=True, load_src=True):
     for fullpath in files:
         # Cache
         if use_cache:
-            if sys.modules.has_key (namespace):
+            if namespace in sys.modules:
                 if sys.modules[namespace].__file__ == fullpath:
                     return sys.modules[namespace]
 
         # Load
         if os.path.exists (fullpath):
             if fullpath.endswith ('.py'):
-                return imp.load_source (namespace, fullpath)
-            return imp.load_compiled (namespace, fullpath)
+                return load_source (namespace, fullpath)
+            return load_compiled (namespace, fullpath)
 
 
 def unload_module (name):
@@ -213,7 +215,7 @@ def load_module (name, dirname):
             break
 
     # Shortcut: it might be loaded
-    if sys.modules.has_key (name):
+    if name in sys.modules:
         loaded_mod_file = sys.modules[name].__file__
         if loaded_mod_file.endswith('.pyc'):
             loaded_mod_file = loaded_mod_file[:-1]
@@ -225,9 +227,9 @@ def load_module (name, dirname):
     fullpath = os.path.join (mod_path, "%s.py"%(name))
 
     try:
-        return imp.load_source (name, fullpath)
+        return load_source (name, fullpath)
     except IOError:
-        print "Could not load '%s'." %(fullpath)
+        print("Could not load '%s'." %(fullpath))
         raise
 
 
