@@ -99,8 +99,6 @@ thread_routine (void *data)
 		cherokee_thread_step_MULTI_THREAD (thread, false);
 	}
 
-	thread->ended = true;
-	pthread_detach (thread->thread);
 	CHEROKEE_MUTEX_UNLOCK (&thread->starting_lock);
 	pthread_exit (NULL);
 }
@@ -120,12 +118,17 @@ cherokee_thread_unlock (cherokee_thread_t *thd)
 ret_t
 cherokee_thread_wait_end (cherokee_thread_t *thd)
 {
+	/* Already joined (graceful restart joins the threads before
+	 * the server is freed)
+	 */
 	if (thd->ended)
 		return ret_ok;
 
 	/* Wait until the thread exits
 	 */
 	CHEROKEE_THREAD_JOIN (thd->thread);
+	thd->ended = true;
+
 	return ret_ok;
 }
 

@@ -265,7 +265,6 @@ cherokee_server_free (cherokee_server_t *srv)
 	 */
 	list_for_each (i, &srv->thread_list) {
 		THREAD(i)->exit = true;
-		CHEROKEE_MUTEX_UNLOCK (&srv->listeners_mutex);
 	}
 
 	/* Kill the child processes
