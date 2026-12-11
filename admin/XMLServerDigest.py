@@ -22,6 +22,8 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import errno
 import base64
@@ -52,7 +54,7 @@ class CustomTransport(xmlrpclib.Transport):
         if hasattr (xmlrpclib.Transport, '__init__'):
             xmlrpclib.Transport.__init__(self)
 
-        self.proxies = dict(((self.proxy_keys[k],v) for k,v in os.environ.items() if k in self.proxy_keys))
+        self.proxies = dict(((self.proxy_keys[k],v) for k,v in list(os.environ.items()) if k in self.proxy_keys))
         self.proxies.update(proxies)
 
         self.local      = local
@@ -85,7 +87,7 @@ class CustomTransport(xmlrpclib.Transport):
             if not response:
                 break
             if self.verbose:
-                print "body:", repr(response)
+                print("body:", repr(response))
             p.feed(response)
 
         file.close()
@@ -118,7 +120,8 @@ class CustomTransport(xmlrpclib.Transport):
         try:
             if request_body:
                 h._conn.sock.sendall (request_body)
-        except socket.error, (code, msg):
+        except socket.error as e:
+            code = e.args[0]
             if not code in (errno.ECONNRESET, errno.ECONNABORTED, errno.EPIPE):
                 raise
 
@@ -143,7 +146,7 @@ class CustomTransport(xmlrpclib.Transport):
         for count in range(3):
             try:
                 return self._request_internal (host, handler, request_body, verbose)
-            except xmlrpclib.ProtocolError, ex:
+            except xmlrpclib.ProtocolError as ex:
                 if ex.errcode == 401:
                     auth, params = ex.headers['WWW-Authenticate'].split(' ', 1)
                     self.uri    = handler

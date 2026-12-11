@@ -30,6 +30,7 @@ import Page
 import configured
 
 from CTK.consts import *
+from CTK.compat import sort_cmp, open_text
 
 URL_BASE   = '/help'
 TOC_TITLE  = N_('Table of Contents')
@@ -44,7 +45,7 @@ class Parser:
         self.sections = None
 
         filepath  = os.path.join (configured.DOCDIR, filename)
-        self.html = open(filepath).read()
+        self.html = open_text(filepath).read()
 
         # Extract the body
         self.body_raw = self._parse (BODY_REGEX, self.html)[0]
@@ -87,14 +88,14 @@ class Parser:
             return len(y) - len(x)
 
         def is_covered (val):
-            for key,vals in self.tree.items():
+            for key,vals in list(self.tree.items()):
                 if val in vals:
                     return True
             return False
 
         def tree_len ():
             tmp = []
-            for vals in self.tree.values():
+            for vals in list(self.tree.values()):
                 tmp.extend(vals)
             return len(tmp)
 
@@ -106,7 +107,7 @@ class Parser:
         while tree_len() < len(self.links):
             mess  = [(f, f.split('.html')[0].split('_')) for f in
                      self.files if not is_covered(f)]
-            mess.sort (branch_sorter)
+            sort_cmp (mess, branch_sorter)
             self._build_helper (mess, delta)
             delta += 1
 
@@ -194,4 +195,4 @@ class Render:
         return page.Render()
 
 
-CTK.publish ('^%s/.+\.html'%(URL_BASE), Render)
+CTK.publish (r'^%s/.+\.html'%(URL_BASE), Render)

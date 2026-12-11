@@ -70,7 +70,7 @@ JS_CLONE = """
   }});
 """
 
-JS_PARTICULAR = """
+JS_PARTICULAR = r"""
   var vserver = window.location.pathname.match (/^\/vserver\/(\d+)\/?$/)[1];
   $.cookie ('%(cookie_name)s', vserver, { path: '/vserver' });
   window.location.replace ('%(url_base)s'+window.location.hash);
@@ -195,7 +195,7 @@ class Render:
 
             # Build the Virtual Server list
             vservers = CTK.cfg.keys('vserver')
-            vservers.sort (lambda x,y: cmp(int(x), int(y)))
+            vservers.sort (key=int)
             vservers.reverse()
 
             for k in vservers:

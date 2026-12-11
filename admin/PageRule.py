@@ -68,7 +68,7 @@ JS_CLONE = """
   }});
 """
 
-JS_PARTICULAR = """
+JS_PARTICULAR = r"""
   var vserver = window.location.pathname.match (/^\/vserver\/(\d+)/)[1];
   var rule    = window.location.pathname.match (/^\/vserver\/\d+\/rule\/(\d+)/)[1];
 
@@ -172,7 +172,7 @@ class Render:
 
             # Build the Rule list
             rules = CTK.cfg.keys('vserver!%s!rule'%(vsrv_num))
-            rules.sort (lambda x,y: cmp(int(x), int(y)))
+            rules.sort (key=int)
             rules.reverse()
 
             for r in rules:
@@ -185,12 +185,12 @@ class Render:
 
                 handler = CTK.cfg.get_val ('vserver!%s!rule!%s!handler' %(vsrv_num, r))
                 if handler:
-                    desc = filter (lambda x: x[0] == handler, HANDLERS)[0][1]
+                    desc = [x for x in HANDLERS if x[0] == handler][0][1]
                     comment.append (_(desc))
 
                 auth = CTK.cfg.get_val ('vserver!%s!rule!%s!auth' %(vsrv_num, r))
                 if auth:
-                    desc = filter (lambda x: x[0] == auth, VALIDATORS)[0][1]
+                    desc = [x for x in VALIDATORS if x[0] == auth][0][1]
                     comment.append (_(desc))
 
                 for e in CTK.cfg.keys ('vserver!%s!rule!%s!encoder'%(vsrv_num, r)):
