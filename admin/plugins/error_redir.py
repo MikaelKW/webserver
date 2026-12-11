@@ -27,6 +27,7 @@ import validations
 
 from util import *
 from consts import *
+from CTK.compat import cmp, sort_cmp
 
 URL_APPLY = '/plugin/error_redir/apply'
 
@@ -75,7 +76,7 @@ class Content (CTK.Container):
 
         # List
         entries = CTK.cfg.keys(key)
-        entries.sort (sorting_func)
+        sort_cmp (entries, sorting_func)
 
         if entries:
             table = CTK.Table({'id': 'error-redirection'})
@@ -97,7 +98,7 @@ class Content (CTK.Container):
 
         # Add new
         redir_codes  = [('default', _('Default Error'))]
-        redir_codes += filter (lambda x: not x[0] in entries, ERROR_CODES)
+        redir_codes += [x for x in ERROR_CODES if not x[0] in entries]
 
         table = CTK.PropsTable()
         table.Add (_('Error'),       CTK.ComboCfg('new_error', redir_codes, {'class':'noauto'}), _(NOTE_ERROR))
@@ -135,4 +136,4 @@ class Plugin_error_redir (CTK.Plugin):
         self += CTK.Indenter (refresh)
 
         # Validation, and Public URLs
-        CTK.publish ('^%s/[\d]+'%(URL_APPLY), commit, method="POST", validation=VALIDATIONS)
+        CTK.publish (r'^%s/[\d]+'%(URL_APPLY), commit, method="POST", validation=VALIDATIONS)

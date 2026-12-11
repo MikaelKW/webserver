@@ -84,7 +84,7 @@ class Plugin_bind (RulePlugin):
     def GUI_mod (self):
         pre = '%s!bind'%(self.key)
         tmp = CTK.cfg.keys (pre)
-        tmp.sort(lambda x,y: cmp(int(x), int(y)))
+        tmp.sort (key=int)
 
         if tmp:
             table = CTK.Table({'id': 'rule-table-bind'})
@@ -149,7 +149,7 @@ class Plugin_bind (RulePlugin):
                 txt += ' (TLS)'
             return txt
 
-        tmp.sort (lambda x,y: cmp(int(x[0]),int(y[0])))
+        tmp.sort (key=lambda x: int(x[0]))
 
         if len(tmp) == 0:
             return _("Port")
