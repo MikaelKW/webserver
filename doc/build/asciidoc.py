@@ -6,7 +6,77 @@ Copyright (C) 2002-2009 Stuart Rackham. Free use of this software is granted
 under the terms of the GNU General Public License (GPL).
 """
 
+from __future__ import print_function
+
 import sys, os, re, time, traceback, tempfile, subprocess, codecs, locale
+
+PY3 = sys.version_info[0] >= 3
+
+if PY3:
+    # Text is handled as on Python 2: one character for each byte. Bytes
+    # outside ASCII are held as lone surrogates ('surrogateescape'), which
+    # string methods and regular expressions do not take for letters,
+    # digits, white space or case pairs.
+    import io
+    from io import StringIO
+    basestring = str
+    def to_str(b):
+        return b.decode('ascii', 'surrogateescape')
+    def to_bytes(s):
+        return s.encode('ascii', 'surrogateescape')
+    def open_text(fname, mode='r'):
+        return open(fname, mode.replace('b', ''), encoding='ascii',
+                    errors='surrogateescape', newline='\n')
+    # Python 2 applies (?u) patterns to byte strings as if they were
+    # Latin-1 text. latin1() gives that view of a string, from_latin1()
+    # converts back.
+    def latin1(s):
+        return to_bytes(s).decode('latin-1')
+    def from_latin1(s):
+        return to_str(s.encode('latin-1'))
+    if __name__ == '__main__':
+        # The standard streams carry bytes, as files do. This is done before
+        # any function binds one of them as a default argument.
+        if sys.stdin is not None:
+            sys.stdin = io.TextIOWrapper(sys.stdin.buffer, 'ascii',
+                                         'surrogateescape', newline='\n')
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, 'ascii',
+                                      'surrogateescape')
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, 'ascii',
+                                      'surrogateescape', line_buffering=True)
+else:
+    from StringIO import StringIO
+    def to_str(b):
+        return b
+    def to_bytes(s):
+        return s
+    open_text = open
+    def latin1(s):
+        return s
+    def from_latin1(s):
+        return s
+
+def eval_text(expr, local_vars=None):
+    """eval() an expression made from document text. The compiler does not
+    accept surrogates, so on Python 3 the expression is compiled as Latin-1
+    and string results are converted back."""
+    if not PY3:
+        return eval(expr, globals(), local_vars)
+    def convert(v):
+        if isinstance(v, str):
+            return from_latin1(v)
+        if isinstance(v, (tuple, list)):
+            return type(v)([convert(x) for x in v])
+        if isinstance(v, dict):
+            return dict([(convert(k), convert(x)) for k, x in v.items()])
+        return v
+    import warnings
+    with warnings.catch_warnings():
+        # Unknown escapes, such as \S in a regular expression, keep their
+        # backslash as they always have: do not warn about them.
+        warnings.simplefilter('ignore', DeprecationWarning)
+        warnings.simplefilter('ignore', SyntaxWarning)
+        return convert(eval(latin1(expr), globals(), local_vars))
 
 ### Used by asciidocapi.py ###
 VERSION = '8.4.5'   # See CHANGLOG file for version history.
@@ -28,7 +98,7 @@ SUBS_NORMAL = ('specialcharacters','quotes','attributes',
     'specialwords','replacements','macros','replacements2')
 SUBS_VERBATIM = ('specialcharacters','callouts')
 
-NAME_RE = r'(?u)[^\W\d][-\w]*'  # Valid section or attrbibute name.
+NAME_RE = r'[^\W\d][-\w]*'  # Valid section or attrbibute name (with (?u)).
 
 
 #---------------------------------------------------------------------------
@@ -61,7 +131,7 @@ class OrderedDict(dict):
         d._keys = self._keys[:]
         return d
     def items(self):
-        return zip(self._keys, self.values())
+        return list(zip(self._keys, self.values()))
     def keys(self):
         return self._keys
     def popitem(self):
@@ -82,7 +152,7 @@ class OrderedDict(dict):
         for key in d.keys():
             if key not in self._keys: self._keys.append(key)
     def values(self):
-        return map(self.get, self._keys)
+        return list(map(self.get, self._keys))
 
 class AttrDict(dict):
     """
@@ -92,12 +162,12 @@ class AttrDict(dict):
     """
     def __getattr__(self, key):
         try: return self[key]
-        except KeyError, k: return None
+        except KeyError as k: return None
     def __setattr__(self, key, value):
         self[key] = value
     def __delattr__(self, key):
         try: del self[key]
-        except KeyError, k: raise AttributeError, k
+        except KeyError as k: raise AttributeError(k)
     def __repr__(self):
         return '<AttrDict ' + dict.__repr__(self) + '>'
     def __getstate__(self):
@@ -183,7 +253,7 @@ class Message:
         all fatal errors finishing with a non-zero exit code.
         """
         if halt:
-            raise EAsciiDoc, self.format(msg,linenos=False,cursor=cursor)
+            raise EAsciiDoc(self.format(msg,linenos=False,cursor=cursor))
         else:
             msg = self.format(msg,'ERROR: ',cursor=cursor)
             self.stderr(msg)
@@ -272,10 +342,10 @@ def validate(value,rule,errmsg):
     """Validate value against rule expression. Throw EAsciiDoc exception with
     errmsg if validation fails."""
     try:
-        if not eval(rule.replace('$',str(value))):
-            raise EAsciiDoc,errmsg
+        if not eval_text(rule.replace('$',str(value))):
+            raise EAsciiDoc(errmsg)
     except Exception:
-        raise EAsciiDoc,errmsg
+        raise EAsciiDoc(errmsg)
     return value
 
 def lstrip_list(s):
@@ -364,7 +434,7 @@ def parse_attributes(attrs,dict):
     # Replace line separators with spaces so line spanning works.
     s = re.sub(r'\s', ' ', attrs)
     try:
-        d = eval('f('+s+')')
+        d = eval_text('f('+s+')', locals())
         # Attributes must evaluate to strings, numbers or None.
         for v in d.values():
             if not (isinstance(v,str) or isinstance(v,int) or isinstance(v,float) or v is None):
@@ -375,10 +445,10 @@ def parse_attributes(attrs,dict):
         s = map(lambda x: '"' + x.strip() + '"', s)
         s = ','.join(s)
         try:
-            d = eval('f('+s+')')
+            d = eval_text('f('+s+')', locals())
         except Exception:
             return  # If there's a syntax error leave with {0}=attrs.
-        for k in d.keys():  # Drop any empty positional arguments.
+        for k in list(d.keys()):  # Drop any empty positional arguments.
             if d[k] == '': del d[k]
     dict.update(d)
     assert len(d) > 0
@@ -393,7 +463,7 @@ def parse_named_attributes(s,attrs):
     def f(**keywords): return keywords
 
     try:
-        d = eval('f('+s+')')
+        d = eval_text('f('+s+')', locals())
         attrs.update(d)
         return True
     except Exception:
@@ -403,9 +473,9 @@ def parse_list(s):
     """Parse comma separated string of Python literals. Return a tuple of of
     parsed values."""
     try:
-        result = eval('tuple(['+s+'])')
+        result = eval_text('tuple(['+s+'])')
     except Exception:
-        raise EAsciiDoc,'malformed list: '+s
+        raise EAsciiDoc('malformed list: '+s)
     return result
 
 def parse_options(options,allowed,errmsg):
@@ -417,18 +487,18 @@ def parse_options(options,allowed,errmsg):
     if options:
         for s in re.split(r'\s*,\s*',options):
             if (allowed and s not in allowed) or not is_name(s):
-                raise EAsciiDoc,'%s: %s' % (errmsg,s)
+                raise EAsciiDoc('%s: %s' % (errmsg,s))
             result.append(s)
     return tuple(result)
 
 def symbolize(s):
     """Drop non-symbol characters and convert to lowercase."""
-    return re.sub(r'(?u)[^\w\-_]', '', s).lower()
+    return from_latin1(re.sub(r'(?u)[^\w\-_]', '', latin1(s))).lower()
 
 def is_name(s):
     """Return True if s is valid attribute, macro or tag name
     (starts with alpha containing alphanumeric and dashes only)."""
-    return re.match(r'^'+NAME_RE+r'$',s) is not None
+    return re.match(r'(?u)^'+NAME_RE+r'$',latin1(s)) is not None
 
 def subs_quotes(text):
     """Quoted text is marked up and the resulting text is
@@ -489,7 +559,7 @@ def subs_tag(tag,dict={}):
     elif len(result) == 2:
         return result
     else:
-        raise EAsciiDoc,'malformed tag: %s' % tag
+        raise EAsciiDoc('malformed tag: %s' % tag)
 
 def parse_entry(entry, dict=None, unquote=False, unique_values=False,
         allow_name_only=False, escape_delimiter=True):
@@ -537,7 +607,7 @@ def parse_entry(entry, dict=None, unquote=False, unique_values=False,
         return None
     if dict is not None:
         if unique_values:
-            for k,v in dict.items():
+            for k,v in list(dict.items()):
                 if v == value: del dict[k]
         dict[name] = value
     return name,value
@@ -550,7 +620,7 @@ def parse_entries(entries, dict, unquote=False, unique_values=False,
     for entry in entries:
         if entry and not parse_entry(entry, dict, unquote, unique_values,
                 allow_name_only, escape_delimiter):
-            raise EAsciiDoc,'malformed section entry: %s' % entry
+            raise EAsciiDoc('malformed section entry: %s' % entry)
 
 def load_conf_file(sections, fname, dir, namepat=NAME_RE):
     """Loads sections dictionary with sections from file fname.
@@ -561,9 +631,9 @@ def load_conf_file(sections, fname, dir, namepat=NAME_RE):
     # Sliently skip missing configuration file.
     if not os.path.isfile(fname):
         return
-    reo = re.compile(r'^\[(?P<section>'+namepat+')\]\s*$')
+    reo = re.compile(r'(?u)^\[(?P<section>'+namepat+r')\]\s*$')
     section,contents = '',[]
-    for line in open(fname):
+    for line in open_text(fname):
         if line and line[0] == '#': # Skip comment lines.
             continue
         line = line.rstrip()
@@ -604,7 +674,7 @@ def update_attrs(attrs,dict):
     """Update 'attrs' dictionary with parsed attributes in dictionary 'dict'."""
     for k,v in dict.items():
         if not is_name(k):
-            raise EAsciiDoc,'illegal attribute name: %s' % k
+            raise EAsciiDoc('illegal attribute name: %s' % k)
         attrs[k] = v
 
 def filter_lines(filter_cmd, lines, attrs={}):
@@ -630,7 +700,7 @@ def filter_lines(filter_cmd, lines, attrs={}):
     # Perform attributes substitution on the filter command.
     s = subs_attrs(filter_cmd, attrs)
     if not s:
-        raise EAsciiDoc,'undefined filter attribute in command: %s' % filter_cmd
+        raise EAsciiDoc('undefined filter attribute in command: %s' % filter_cmd)
     filter_cmd = s.strip()
     # Parse for quoted and unquoted command and command tail.
     # Double quoted.
@@ -671,9 +741,9 @@ def filter_lines(filter_cmd, lines, attrs={}):
     try:
         p = subprocess.Popen(filter_cmd, shell=True,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        output = p.communicate(os.linesep.join(lines))[0]
+        output = to_str(p.communicate(to_bytes(os.linesep.join(lines)))[0])
     except Exception:
-        raise EAsciiDoc,'filter error: %s: %s' % (filter_cmd, sys.exc_info()[1])
+        raise EAsciiDoc('filter error: %s: %s' % (filter_cmd, sys.exc_info()[1]))
     if output:
         result = [s.rstrip() for s in output.split(os.linesep)]
     else:
@@ -721,7 +791,7 @@ def system(name, args, is_macro=False):
     result = None
     if name == 'eval':
         try:
-            result = eval(args)
+            result = eval_text(args, locals())
             if result is True:
                 result = ''
             elif result is False:
@@ -743,11 +813,11 @@ def system(name, args, is_macro=False):
                 message.warning((syntax+': non-zero exit status') % (name,args))
             try:
                 if os.path.isfile(tmp):
-                    lines = [s.rstrip() for s in open(tmp)]
+                    lines = [s.rstrip() for s in open_text(tmp)]
                 else:
                     lines = []
             except Exception:
-                raise EAsciiDoc,(syntax+': temp file read error') % (name,args)
+                raise EAsciiDoc((syntax+': temp file read error') % (name,args))
             result = separator.join(lines)
         finally:
             if os.path.isfile(tmp):
@@ -758,7 +828,7 @@ def system(name, args, is_macro=False):
         elif not is_safe_file(args):
             message.unsafe(syntax % (name,args))
         else:
-            result = [s.rstrip() for s in open(args)]
+            result = [s.rstrip() for s in open_text(args)]
             if result:
                 result = subs_attrs(result)
                 result = separator.join(result)
@@ -815,7 +885,7 @@ def subs_attrs(lines, dictionary=None):
                 attrs[k] = v
         # Substitute attribute references inside dictionary values.
         dictionary = dictionary.copy()
-        for k,v in dictionary.items():
+        for k,v in list(dictionary.items()):
             if v is None:
                 del dictionary[k]
             else:
@@ -955,8 +1025,8 @@ def char_encoding():
     if encoding:
         try:
             codecs.lookup(encoding)
-        except LookupError,e:
-            raise EAsciiDoc,str(e)
+        except LookupError as e:
+            raise EAsciiDoc(str(e))
     return encoding
 
 def char_len(s):
@@ -965,16 +1035,16 @@ def char_len(s):
 def char_decode(s):
     if char_encoding():
         try:
-            return s.decode(char_encoding())
+            return to_bytes(s).decode(char_encoding())
         except Exception:
-            raise EAsciiDoc, \
-                "'%s' codec can't decode \"%s\"" % (char_encoding(), s)
+            raise EAsciiDoc(\
+                "'%s' codec can't decode \"%s\"" % (char_encoding(), s))
     else:
         return s
 
 def char_encode(s):
     if char_encoding():
-        return s.encode(char_encoding())
+        return to_str(s.encode(char_encoding()))
     else:
         return s
 
@@ -987,6 +1057,14 @@ def time_str(t):
     else:
         result = s + ' ' + time.tzname[0]
     # Attempt to convert the localtime to the output encoding.
+    if PY3:
+        # strftime() has already decoded it with the locale's encoding.
+        for encoding in (char_encoding(), locale.getpreferredencoding(False)):
+            try:
+                return to_str(result.encode(encoding))
+            except Exception:
+                pass
+        return result
     try:
         result = char_encode(result.decode(locale.getdefaultlocale()[1]))
     except Exception:
@@ -1004,7 +1082,7 @@ class Lex:
     prev_element = None
     prev_cursor = None
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def next():
         """Returns class of next element on the input (None if EOF).  The
@@ -1037,7 +1115,7 @@ class Lex:
             result = BlockTitle
         else:
             if not paragraphs.isnext():
-                raise EAsciiDoc,'paragraph expected'
+                raise EAsciiDoc('paragraph expected')
             result = paragraphs.current
         # Optimization: Cache answer.
         Lex.prev_cursor = reader.cursor
@@ -1080,7 +1158,7 @@ class Lex:
             elif o == 'callouts':
                 result = macros.subs(result,callouts=True)
             else:
-                raise EAsciiDoc,'illegal substitution option: %s' % o
+                raise EAsciiDoc('illegal substitution option: %s' % o)
             trace(o, s, result)
             if not result:
                 break
@@ -1275,7 +1353,7 @@ class Document:
         # Process remaining sections.
         while not reader.eof():
             if Lex.next() is not Title:
-                raise EAsciiDoc,'section title expected'
+                raise EAsciiDoc('section title expected')
             Section.translate()
         Section.setlevel(0) # Write remaining unwritten section close tags.
         # Substitute document parameters and write document footer.
@@ -1287,9 +1365,9 @@ class Document:
         attrs = self.attributes # Alias for readability.
         s = s.strip()
         mo = re.match(r'^(?P<name1>[^<>\s]+)'
-                '(\s+(?P<name2>[^<>\s]+))?'
-                '(\s+(?P<name3>[^<>\s]+))?'
-                '(\s+<(?P<email>\S+)>)?$',s)
+                r'(\s+(?P<name2>[^<>\s]+))?'
+                r'(\s+(?P<name3>[^<>\s]+))?'
+                r'(\s+<(?P<email>\S+)>)?$',s)
         if not mo:
             message.error('malformed author: %s' % s)
             return False
@@ -1361,7 +1439,7 @@ class Header:
     REV_LINE_RE = r'^(\D*(?P<revnumber>.*?),)?(?P<revdate>.*?)(:\s*(?P<revremark>.*))?$'
     RCS_ID_RE = r'^\$Id: \S+ (?P<revnumber>\S+) (?P<revdate>\S+) \S+ (?P<author>\S+) (\S+ )?\$$'
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def translate():
         assert Lex.next() is Title and Title.level == 0
@@ -1457,7 +1535,7 @@ class AttributeEntry:
     name2 = None
     value = None
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def isnext():
         result = False  # Assume not next.
@@ -1505,7 +1583,8 @@ class AttributeEntry:
                 attr.name = attr.name[:-1]
                 attr.value = None
             # Strip white space and illegal name chars.
-            attr.name = re.sub(r'(?u)[^\w\-_]', '', attr.name).lower()
+            attr.name = from_latin1(re.sub(r'(?u)[^\w\-_]', '',
+                                           latin1(attr.name))).lower()
             # Don't override command-line attributes (the exception is the
             # system 'trace' attribute).
             if attr.name in config.cmd_attrs and attr.name != 'trace':
@@ -1532,7 +1611,7 @@ class AttributeList:
     match = None
     attrs = {}
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def initialize():
         if not 'attributelist-pattern' in document.attributes:
@@ -1589,7 +1668,7 @@ class BlockTitle:
     title = None
     pattern = None
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def isnext():
         result = False  # Assume not next.
@@ -1633,7 +1712,7 @@ class Title:
     dump_dict = {}
     linecount = None    # Number of lines in title (1 or 2).
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def translate():
         """Parse the Title.attributes and Title.level from the reader. The
@@ -1685,11 +1764,11 @@ class Title:
             # Length of underline must be within +-3 of title.
             if not (ul_len-3 < title_len < ul_len+3): return False
             # Check for valid repetition of underline character pairs.
-            s = ul[:2]*((ul_len+1)/2)
+            s = ul[:2]*((ul_len+1)//2)
             if ul != s[:ul_len]: return False
             # Don't be fooled by back-to-back delimited blocks, require at
             # least one alphanumeric character in title.
-            if not re.search(r'(?u)\w',title): return False
+            if not re.search(r'(?u)\w',latin1(title)): return False
             mo = re.match(Title.pattern, title)
             if mo:
                 Title.attributes = mo.groupdict()
@@ -1701,7 +1780,7 @@ class Title:
             if not 'title' in Title.attributes:
                 message.warning('[titles] entry has no <title> group')
                 Title.attributes['title'] = lines[0]
-            for k,v in Title.attributes.items():
+            for k,v in list(Title.attributes.items()):
                 if v is None: del Title.attributes[k]
         Title.attributes['level'] = str(Title.level)
         return result
@@ -1713,12 +1792,12 @@ class Title:
             try:
                 underlines = parse_list(entries['underlines'])
             except Exception:
-                raise EAsciiDoc,errmsg
+                raise EAsciiDoc(errmsg)
             if len(underlines) != len(Title.underlines):
-                raise EAsciiDoc,errmsg
+                raise EAsciiDoc(errmsg)
             for s in underlines:
                 if len(s) !=2:
-                    raise EAsciiDoc,errmsg
+                    raise EAsciiDoc(errmsg)
             Title.underlines = tuple(underlines)
             Title.dump_dict['underlines'] = entries['underlines']
         if 'subs' in entries:
@@ -1728,13 +1807,13 @@ class Title:
         if 'sectiontitle' in entries:
             pat = entries['sectiontitle']
             if not pat or not is_re(pat):
-                raise EAsciiDoc,'malformed [titles] sectiontitle entry'
+                raise EAsciiDoc('malformed [titles] sectiontitle entry')
             Title.pattern = pat
             Title.dump_dict['sectiontitle'] = pat
         if 'blocktitle' in entries:
             pat = entries['blocktitle']
             if not pat or not is_re(pat):
-                raise EAsciiDoc,'malformed [titles] blocktitle entry'
+                raise EAsciiDoc('malformed [titles] blocktitle entry')
             BlockTitle.pattern = pat
             Title.dump_dict['blocktitle'] = pat
         # Load single-line title patterns.
@@ -1742,7 +1821,7 @@ class Title:
             if k in entries:
                 pat = entries[k]
                 if not pat or not is_re(pat):
-                    raise EAsciiDoc,'malformed [titles] %s entry' % k
+                    raise EAsciiDoc('malformed [titles] %s entry' % k)
                 Title.dump_dict[k] = pat
         # TODO: Check we have either a Title.pattern or at least one
         # single-line title pattern -- can this be done here or do we need
@@ -1801,7 +1880,7 @@ class Section:
     endtags = []  # Stack of currently open section (level,endtag) tuples.
     ids = []      # List of already used ids.
     def __init__(self):
-        raise AssertionError,'no class instances allowed'
+        raise AssertionError('no class instances allowed')
     @staticmethod
     def savetag(level,etag):
         """Save section end."""
@@ -1972,10 +2051,10 @@ class AbstractBlock:
                 setattr(obj,k,v)
         for k,v in src.items():
             if not re.match(r'\d+',k) and not is_name(k):
-                raise EAsciiDoc, msg % (k,v)
+                raise EAsciiDoc(msg % (k,v))
             if k == 'template':
                 if not is_name(v):
-                    raise EAsciiDoc, msg % (k,v)
+                    raise EAsciiDoc(msg % (k,v))
                 copy(dst,k,v)
             elif k == 'filter':
                 copy(dst,k,v)
@@ -1993,12 +2072,12 @@ class AbstractBlock:
                 if v and is_re(v):
                     copy(dst,k,v)
                 else:
-                    raise EAsciiDoc, msg % (k,v)
+                    raise EAsciiDoc(msg % (k,v))
             elif k == 'style':
                 if is_name(v):
                     copy(dst,k,v)
                 else:
-                    raise EAsciiDoc, msg % (k,v)
+                    raise EAsciiDoc(msg % (k,v))
             elif k == 'posattrs':
                 v = parse_options(v, (), msg % (k,v))
                 copy(dst,k,v)
@@ -2006,13 +2085,13 @@ class AbstractBlock:
                 mo = re.match(r'^(?P<style>.*)-style$',k)
                 if mo:
                     if not v:
-                        raise EAsciiDoc, msg % (k,v)
+                        raise EAsciiDoc(msg % (k,v))
                     style = mo.group('style')
                     if not is_name(style):
-                        raise EAsciiDoc, msg % (k,v)
+                        raise EAsciiDoc(msg % (k,v))
                     d = {}
                     if not parse_named_attributes(v,d):
-                        raise EAsciiDoc, msg % (k,v)
+                        raise EAsciiDoc(msg % (k,v))
                     if 'subs' in d:
                         # Subs is an alias for presubs.
                         d['presubs'] = d['subs']
@@ -2069,10 +2148,10 @@ class AbstractBlock:
     def validate(self):
         """Validate block after the complete configuration has been loaded."""
         if self.is_conf_entry('delimiter') and not self.delimiter:
-            raise EAsciiDoc,'[%s] missing delimiter' % self.name
+            raise EAsciiDoc('[%s] missing delimiter' % self.name)
         if self.style:
             if not is_name(self.style):
-                raise EAsciiDoc, 'illegal style name: %s' % self.style
+                raise EAsciiDoc('illegal style name: %s' % self.style)
             if not self.style in self.styles:
                 if not isinstance(self,List):   # Lists don't have templates.
                     message.warning('[%s] \'%s\' style not in %s' % (
@@ -2168,7 +2247,7 @@ class AbstractBlock:
             style = self.attributes.get('style',self.style)
         if style:
             if not is_name(style):
-                raise EAsciiDoc, 'illegal style name: %s' % style
+                raise EAsciiDoc('illegal style name: %s' % style)
             if style in self.styles:
                 self.attributes['style'] = style
                 for k,v in self.styles[style].items():
@@ -2212,8 +2291,8 @@ class AbstractBlocks:
                     self.blocks.append(b)
                 try:
                     b.load(k,d)
-                except EAsciiDoc,e:
-                    raise EAsciiDoc,'[%s] %s' % (k,str(e))
+                except EAsciiDoc as e:
+                    raise EAsciiDoc('[%s] %s' % (k,str(e)))
     def dump(self):
         for b in self.blocks:
             b.dump()
@@ -2298,7 +2377,7 @@ class Paragraphs(AbstractBlocks):
                 self.blocks.remove(b)
                 break
         else:
-            raise EAsciiDoc,'missing [paradef-default] section'
+            raise EAsciiDoc('missing [paradef-default] section')
 
 class List(AbstractBlock):
     NUMBER_STYLES= ('arabic','loweralpha','upperalpha','lowerroman',
@@ -2513,7 +2592,7 @@ class List(AbstractBlock):
             elif self.type == 'labeled':
                 self.translate_entry()
             else:
-                raise AssertionError,'illegal [%s] list type' % self.name
+                raise AssertionError('illegal [%s] list type' % self.name)
         if etag:
             writer.write(etag,trace='list close')
         if self.type == 'callout':
@@ -2569,7 +2648,7 @@ class Lists(AbstractBlocks):
         for b in self.blocks:
             # Check list has valid type.
             if not b.type in Lists.TYPES:
-                raise EAsciiDoc,'[%s] illegal type' % b.name
+                raise EAsciiDoc('[%s] illegal type' % b.name)
             b.validate()
     def dump(self):
         AbstractBlocks.dump(self)
@@ -2731,7 +2810,7 @@ class Table(AbstractBlock):
                 self.error('missing section: [tabletags-%s]' % t,halt=True)
         if self.separator:
             # Evaluate escape characters.
-            self.separator = eval('"'+self.separator+'"')
+            self.separator = eval_text('"'+self.separator+'"')
         #TODO: Move to class Tables
         # Check global table parameters.
         elif config.pagewidth is None:
@@ -3019,10 +3098,9 @@ class Table(AbstractBlock):
         Parse the table source text and return a list of rows, each row
         is a list of Cells.
         """
-        import StringIO
         import csv
         rows = []
-        rdr = csv.reader(StringIO.StringIO('\r\n'.join(text)),
+        rdr = csv.reader(StringIO('\r\n'.join(text)),
                      delimiter=self.parameters.separator, skipinitialspace=True)
         try:
             for row in rdr:
@@ -3194,7 +3272,7 @@ class Tables(AbstractBlocks):
                 default = self.blocks[i]
                 break
         else:
-            raise EAsciiDoc,'missing [tabledef-default] section'
+            raise EAsciiDoc('missing [tabledef-default] section')
         # Propagate defaults to unspecified table parameters.
         for b in self.blocks:
             if b is not default:
@@ -3202,11 +3280,11 @@ class Tables(AbstractBlocks):
                 if b.template is None: b.template = default.template
         # Check tags and propagate default tags.
         if not 'default' in self.tags:
-            raise EAsciiDoc,'missing [tabletags-default] section'
+            raise EAsciiDoc('missing [tabletags-default] section')
         default = self.tags['default']
         for tag in ('bodyrow','bodydata','paragraph'): # Mandatory default tags.
             if tag not in default:
-                raise EAsciiDoc,'missing [tabletags-default] entry: %s' % tag
+                raise EAsciiDoc('missing [tabletags-default] entry: %s' % tag)
         for t in self.tags.values():
             if t is not default:
                 if t.colspec is None: t.colspec = default.colspec
@@ -3362,7 +3440,7 @@ class Macro:
             self.pattern = entry
             return
         if not is_re(e[0]):
-            raise EAsciiDoc,'illegal macro regular expression: %s' % e[0]
+            raise EAsciiDoc('illegal macro regular expression: %s' % e[0])
         pattern, name = e
         if name and name[0] in ('+','#'):
             prefix, name = name[0], name[1:]
@@ -3372,7 +3450,7 @@ class Macro:
         mo = re.match(r'^(?P<name>[^[]*)(\[(?P<subslist>.*)\])?$', name)
         name = mo.group('name')
         if name and not is_name(name):
-            raise EAsciiDoc,'illegal section name in macro entry: %s' % entry
+            raise EAsciiDoc('illegal section name in macro entry: %s' % entry)
         subslist = mo.group('subslist')
         if subslist is not None:
             # Parse and validate passthrough subs.
@@ -3394,7 +3472,7 @@ class Macro:
                 return mo.group()[1:]   # Strip leading backslash.
             d = mo.groupdict()
             # Delete groups that didn't participate in match.
-            for k,v in d.items():
+            for k,v in list(d.items()):
                 if v is None: del d[k]
             if self.name:
                 name = self.name
@@ -3590,7 +3668,7 @@ class Reader1:
             document.attributes['infile'] = None
             document.attributes['indir'] = None
         else:
-            self.f = open(fname,'rb')
+            self.f = open_text(fname,'rb')
             document.attributes['infile'] = fname
             document.attributes['indir'] = os.path.dirname(fname)
         self._lineno = 0            # The last line read from file object f.
@@ -3650,7 +3728,7 @@ class Reader1:
                             # Store the include file in memory for later
                             # retrieval by the {include1:} system attribute.
                             config.include1[fname] = [
-                                s.rstrip() for s in open(fname)]
+                                s.rstrip() for s in open_text(fname)]
                             return '{include1:%s}' % fname
                         else:
                             # This is a configuration dump, just pass the macro
@@ -3722,7 +3800,7 @@ class Reader(Reader1):
     def read_super(self):
         result = Reader1.read(self,self.skip)
         if result is None and self.skip:
-            raise EAsciiDoc,'missing endif::%s[]' % self.skipname
+            raise EAsciiDoc('missing endif::%s[]' % self.skipname)
         return result
     def read(self):
         result = self.read_super()
@@ -3736,14 +3814,14 @@ class Reader(Reader1):
                 if name == 'endif':
                     self.depth = self.depth-1
                     if self.depth < 0:
-                        raise EAsciiDoc,'mismatched macro: %s' % result
+                        raise EAsciiDoc('mismatched macro: %s' % result)
                     if self.depth == self.skipto:
                         self.skip = False
                         if target and self.skipname != target:
-                            raise EAsciiDoc,'mismatched macro: %s' % result
+                            raise EAsciiDoc('mismatched macro: %s' % result)
                 else:   # ifdef or ifndef.
                     if not target:
-                        raise EAsciiDoc,'missing macro target: %s' % result
+                        raise EAsciiDoc('missing macro target: %s' % result)
                     attrlist = mo.group('attrlist')
                     if not attrlist:
                         self.depth = self.depth+1
@@ -3758,7 +3836,7 @@ class Reader(Reader1):
                 self.depth = self.depth-1
             else:   # ifdef or ifndef.
                 if not target:
-                    raise EAsciiDoc,'missing macro target: %s' % result
+                    raise EAsciiDoc('missing macro target: %s' % result)
                 defined = document.attributes.get(target) is not None
                 attrlist = mo.group('attrlist')
                 if name == 'ifdef':
@@ -3889,7 +3967,7 @@ class Writer:
         if fname == '<stdout>':
             self.f = sys.stdout
         else:
-            self.f = open(fname,'wb+')
+            self.f = open_text(fname,'wb+')
         self.lines_out = 0
     def close(self):
         if self.fname != '<stdout>':
@@ -3941,14 +4019,14 @@ def _subs_specialwords(mo):
     word = mo.re.pattern                    # The special word.
     template = config.specialwords[word]    # The corresponding markup template.
     if not template in config.sections:
-        raise EAsciiDoc,'missing special word template [%s]' % template
+        raise EAsciiDoc('missing special word template [%s]' % template)
     if mo.group()[0] == '\\':
         return mo.group()[1:]   # Return escaped word.
     args = {}
     args['words'] = mo.group()  # The full match string is argument 'words'.
     args.update(mo.groupdict()) # Add other named match groups to the arguments.
     # Delete groups that didn't participate in match.
-    for k,v in args.items():
+    for k,v in list(args.items()):
         if v is None: del args[k]
     lines = subs_attrs(config.sections[template],args)
     if len(lines) == 0:
@@ -4167,7 +4245,7 @@ class Config:
         set_misc('outfilesuffix')
         if 'newline' in d:
             # Convert escape sequences to their character values.
-            self.newline = eval('"'+d['newline']+'"')
+            self.newline = eval_text('"'+d['newline']+'"')
         if 'subsnormal' in d:
             self.subsnormal = parse_options(d['subsnormal'],SUBS_OPTIONS,
                     'illegal [%s] %s: %s' %
@@ -4182,16 +4260,16 @@ class Config:
         configuration files have been loaded."""
         # Heuristic validate that at least one configuration file was loaded.
         if not self.specialchars or not self.tags or not lists:
-            raise EAsciiDoc,'incomplete configuration files'
+            raise EAsciiDoc('incomplete configuration files')
         # Check special characters are only one character long.
         for k in self.specialchars.keys():
             if len(k) != 1:
-                raise EAsciiDoc,'[specialcharacters] ' \
-                                'must be a single character: %s' % k
+                raise EAsciiDoc('[specialcharacters] ' \
+                                'must be a single character: %s' % k)
         # Check all special words have a corresponding inline macro body.
         for macro in self.specialwords.values():
             if not is_name(macro):
-                raise EAsciiDoc,'illegal special word name: %s' % macro
+                raise EAsciiDoc('illegal special word name: %s' % macro)
             if not macro in self.sections:
                 message.warning('missing special word macro: [%s]' % macro)
         # Check all text quotes have a corresponding tag.
@@ -4205,7 +4283,7 @@ class Config:
                 if not tag in self.tags:
                     message.warning('[quotes] %s missing tag definition: %s' % (q,tag))
         # Check all specialsections section names exist.
-        for k,v in self.specialsections.items():
+        for k,v in list(self.specialsections.items()):
             if not v:
                 del self.specialsections[k]
             elif not v in self.sections:
@@ -4301,7 +4379,7 @@ class Config:
                 if mo:
                     self.tags[k] = (mo.group('stag'), mo.group('etag'))
                 else:
-                    raise EAsciiDoc,'[tag] %s value malformed' % k
+                    raise EAsciiDoc('[tag] %s value malformed' % k)
 
     def tag(self, name, d=None):
         """Returns (starttag,endtag) tuple named name from configuration file
@@ -4317,7 +4395,7 @@ class Config:
         # would be strings not tuples.
 
         if not name in self.tags:
-            raise EAsciiDoc, 'missing tag: %s' % name
+            raise EAsciiDoc('missing tag: %s' % name)
         stag,etag = self.tags[name]
         if d is not None:
             # TODO: Should we warn if substitution drops a tag?
@@ -4338,8 +4416,8 @@ class Config:
         for pat,sectname in d.items():
             pat = strip_quotes(pat)
             if not is_re(pat):
-                raise EAsciiDoc,'[specialsections] entry ' \
-                                'is not a valid regular expression: %s' % pat
+                raise EAsciiDoc('[specialsections] entry ' \
+                                'is not a valid regular expression: %s' % pat)
             if sectname is None:
                 if pat in self.specialsections:
                     del self.specialsections[pat]
@@ -4352,8 +4430,8 @@ class Config:
         parse_entries(self.sections.get(sect,()), d, unquote=True)
         for pat,rep in d.items():
             if not self.set_replacement(pat, rep, getattr(self,sect)):
-                raise EAsciiDoc,'[%s] entry in %s is not a valid' \
-                    ' regular expression: %s' % (sect,self.fname,pat)
+                raise EAsciiDoc('[%s] entry in %s is not a valid' \
+                    ' regular expression: %s' % (sect,self.fname,pat))
 
     @staticmethod
     def set_replacement(pat, rep, replacements):
@@ -4381,15 +4459,15 @@ class Config:
         for line in self.sections.get('specialwords',()):
             e = parse_entry(line)
             if not e:
-                raise EAsciiDoc,'[specialwords] entry in %s is malformed: %s' \
-                    % (self.fname,line)
+                raise EAsciiDoc('[specialwords] entry in %s is malformed: %s' \
+                    % (self.fname,line))
             name,wordlist = e
             if not is_name(name):
-                raise EAsciiDoc,'[specialwords] name in %s is illegal: %s' \
-                    % (self.fname,name)
+                raise EAsciiDoc('[specialwords] name in %s is illegal: %s' \
+                    % (self.fname,name))
             if wordlist is None:
                 # Undefine all words associated with 'name'.
-                for k,v in self.specialwords.items():
+                for k,v in list(self.specialwords.items()):
                     if v == name:
                         del self.specialwords[k]
             else:
@@ -4397,9 +4475,9 @@ class Config:
                 for word in words:
                     word = strip_quotes(word)
                     if not is_re(word):
-                        raise EAsciiDoc,'[specialwords] entry in %s ' \
+                        raise EAsciiDoc('[specialwords] entry in %s ' \
                             'is not a valid regular expression: %s' \
-                            % (self.fname,word)
+                            % (self.fname,word))
                     self.specialwords[word] = name
 
     def subs_specialchars(self,s):
@@ -4483,8 +4561,8 @@ class Config:
         etag = subs_attrs(etag, d)
         # Put the {title} back.
         if title:
-            stag = map(lambda x: x.replace(chr(0), title), stag)
-            etag = map(lambda x: x.replace(chr(0), title), etag)
+            stag = list(map(lambda x: x.replace(chr(0), title), stag))
+            etag = list(map(lambda x: x.replace(chr(0), title), etag))
             d['title'] = title
         return (stag,etag)
 
@@ -4557,12 +4635,12 @@ class Table_OLD(AbstractBlock):
                 if v and len(v) == 1:
                     self.fillchar = v
                 else:
-                    raise EAsciiDoc,'malformed table fillchar: %s' % v
+                    raise EAsciiDoc('malformed table fillchar: %s' % v)
             elif k == 'format':
                 if v in Table_OLD.FORMATS:
                     self.format = v
                 else:
-                    raise EAsciiDoc,'illegal table format: %s' % v
+                    raise EAsciiDoc('illegal table format: %s' % v)
             elif k == 'colspec':
                 self.colspec = v
             elif k == 'headrow':
@@ -4662,7 +4740,7 @@ class Table_OLD(AbstractBlock):
                         'malformed ruler: bad width'))
             else:   # Calculate column width from inter-fillchar intervals.
                 if not re.match(r'^'+fc+r'+$',s):
-                    raise EAsciiDoc,'malformed ruler: illegal fillchars'
+                    raise EAsciiDoc('malformed ruler: illegal fillchars')
                 c.rulerwidth = len(s)+1
             self.columns.append(c)
         # Fill in unspecified ruler widths.
@@ -4682,7 +4760,7 @@ class Table_OLD(AbstractBlock):
         for c in self.columns:
             totalwidth = totalwidth + c.rulerwidth
         if totalwidth <= 0:
-            raise EAsciiDoc,'zero width table'
+            raise EAsciiDoc('zero width table')
         # Calculate marked up colwidths from rulerwidths.
         for c in self.columns:
             # Convert ruler width to output page width.
@@ -4726,9 +4804,9 @@ class Table_OLD(AbstractBlock):
         while not reo.match(rows[i]):
             i = i+1
         if i == 0:
-            raise EAsciiDoc,'missing table rows'
+            raise EAsciiDoc('missing table rows')
         if i >= len(rows):
-            raise EAsciiDoc,'closing [%s] underline expected' % self.name
+            raise EAsciiDoc('closing [%s] underline expected' % self.name)
         return (join_lines_OLD(rows[:i]), rows[i+1:])
     def parse_rows(self, rows, rtag, dtag):
         """Parse rows list using the row and data tags. Returns a substituted
@@ -4807,24 +4885,23 @@ class Table_OLD(AbstractBlock):
     def parse_csv(self,rows):
         """Parse the list of source table rows. Each row item in the returned
         list contains a list of cell data elements."""
-        import StringIO
         import csv
         result = []
-        rdr = csv.reader(StringIO.StringIO('\r\n'.join(rows)),
+        rdr = csv.reader(StringIO('\r\n'.join(rows)),
             skipinitialspace=True)
         try:
             for row in rdr:
                 result.append(row)
         except Exception:
-            raise EAsciiDoc,'csv parse error: %s' % row
+            raise EAsciiDoc('csv parse error: %s' % row)
         return result
     def parse_dsv(self,rows):
         """Parse the list of source table rows. Each row item in the returned
         list contains a list of cell data elements."""
         separator = self.attributes.get('separator',':')
-        separator = eval('"'+separator+'"')
+        separator = eval_text('"'+separator+'"')
         if len(separator) != 1:
-            raise EAsciiDoc,'malformed dsv separator: %s' % separator
+            raise EAsciiDoc('malformed dsv separator: %s' % separator)
         # TODO If separator is preceeded by an odd number of backslashes then
         # it is escaped and should not delimit.
         result = []
@@ -4832,7 +4909,7 @@ class Table_OLD(AbstractBlock):
             # Skip blank lines
             if row == '': continue
             # Unescape escaped characters.
-            row = eval('"'+row.replace('"','\\"')+'"')
+            row = eval_text('"'+row.replace('"','\\"')+'"')
             data = row.split(separator)
             data = [s.strip() for s in data]
             result.append(data)
@@ -4854,13 +4931,13 @@ class Table_OLD(AbstractBlock):
         for k,v in attrs.items():
             if k == 'format':
                 if v not in self.FORMATS:
-                    raise EAsciiDoc, 'illegal [%s] %s: %s' % (self.name,k,v)
+                    raise EAsciiDoc('illegal [%s] %s: %s' % (self.name,k,v))
                 self.format = v
             elif k == 'tablewidth':
                 try:
                     self.tablewidth = float(attrs['tablewidth'])
                 except Exception:
-                    raise EAsciiDoc, 'illegal [%s] %s: %s' % (self.name,k,v)
+                    raise EAsciiDoc('illegal [%s] %s: %s' % (self.name,k,v))
         self.merge_attributes(attrs)
         # Parse table ruler.
         ruler = reader.read()
@@ -4875,7 +4952,7 @@ class Table_OLD(AbstractBlock):
                 if line in ('',None):
                     break;
             if line is None:
-                raise EAsciiDoc,'closing [%s] underline expected' % self.name
+                raise EAsciiDoc('closing [%s] underline expected' % self.name)
             table.append(reader.read())
         # EXPERIMENTAL: The number of lines in the table, requested by Benjamin Klum.
         self.attributes['rows'] = str(len(table))
@@ -4937,7 +5014,7 @@ class Tables_OLD(AbstractBlocks):
                 default = self.blocks[i]
                 break
         else:
-            raise EAsciiDoc,'missing [OLD_tabledef-default] section'
+            raise EAsciiDoc('missing [OLD_tabledef-default] section')
         # Set default table defaults.
         if default.format is None: default.subs = 'fixed'
         # Propagate defaults to unspecified table parameters.
@@ -4956,7 +5033,7 @@ class Tables_OLD(AbstractBlocks):
         # Check all tables have valid fill character.
         for b in self.blocks:
             if not b.fillchar or len(b.fillchar) != 1:
-                raise EAsciiDoc,'[%s] missing or illegal fillchar' % b.name
+                raise EAsciiDoc('[%s] missing or illegal fillchar' % b.name)
         # Build combined tables delimiter patterns and assign defaults.
         delimiters = []
         for b in self.blocks:
@@ -4966,7 +5043,7 @@ class Tables_OLD(AbstractBlocks):
                 + r'(\d*|' + re.escape(b.fillchar) + r'*)' \
                 + r')+' \
                 + re.escape(b.fillchar) + r'+' \
-                + '([\d\.]*)$'
+                + r'([\d\.]*)$'
             delimiters.append(b.delimiter)
             if not b.headrow:
                 b.headrow = b.bodyrow
@@ -5026,7 +5103,7 @@ def asciidoc(backend, doctype, confiles, infile, outfile, options):
     DocBook file written to file object dst."""
     try:
         if doctype not in ('article','manpage','book'):
-            raise EAsciiDoc,'illegal document type'
+            raise EAsciiDoc('illegal document type')
         document.backend = backend
         if not os.path.exists(os.path.join(APP_DIR, backend+'.conf')) and not \
                os.path.exists(os.path.join(CONF_DIR, backend+'.conf')):
@@ -5041,7 +5118,7 @@ def asciidoc(backend, doctype, confiles, infile, outfile, options):
             if o == '-v': config.verbose = True
         # Check the infile exists.
         if infile != '<stdin>' and not os.path.isfile(infile):
-            raise EAsciiDoc,'input file %s missing' % infile
+            raise EAsciiDoc('input file %s missing' % infile)
         if '-e' not in options:
             config.load_all()
         if infile != '<stdin>':
@@ -5054,7 +5131,7 @@ def asciidoc(backend, doctype, confiles, infile, outfile, options):
                 if os.path.isfile(conf):
                     config.load_file(conf)
                 else:
-                    raise EAsciiDoc,'configuration file %s missing' % conf
+                    raise EAsciiDoc('configuration file %s missing' % conf)
         document.update_attributes()
         # Check configuration for consistency.
         config.validate()
@@ -5085,7 +5162,7 @@ def asciidoc(backend, doctype, confiles, infile, outfile, options):
                 reader.closefile()  # Keep reader state for postmortem.
     except KeyboardInterrupt:
         raise
-    except Exception,e:
+    except Exception as e:
         # Cleanup.
         if outfile and outfile != '<stdout>' and os.path.isfile(outfile):
             os.unlink(outfile)
@@ -5147,7 +5224,7 @@ def show_help(topic, f=None):
         message.stderr('ambiguous help topic: %s' % topic)
     else:
         for line in lines:
-            print >>f, line
+            print(line, file=f)
 
 ### Used by asciidocapi.py ###
 def execute(cmd,opts,args):
@@ -5283,6 +5360,9 @@ def execute(cmd,opts,args):
         sys.stdin,sys.stdout = stdin,stdout
 
 if __name__ == '__main__':
+    if PY3:
+        # Arguments carry bytes, as files do.
+        sys.argv = [to_str(os.fsencode(a)) for a in sys.argv]
     # Process command line options.
     import getopt
     try:
