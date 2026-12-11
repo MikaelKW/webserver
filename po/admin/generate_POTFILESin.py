@@ -11,10 +11,10 @@
 import os, re
 
 # Configuration
-DIRS = [('admin', ['.+\.py$']),
-        (os.path.join('admin','wizards'), ['.+\.py$']),
-        (os.path.join('admin','plugins'), ['.+\.py$']),
-        (os.path.join('admin','CTK','CTK'), ['.+\.py$']),]
+DIRS = [('admin', [r'.+\.py$']),
+        (os.path.join('admin','wizards'), [r'.+\.py$']),
+        (os.path.join('admin','plugins'), [r'.+\.py$']),
+        (os.path.join('admin','CTK','CTK'), [r'.+\.py$']),]
 
 def main():
     # Figure a few paths
@@ -43,7 +43,7 @@ def main():
                 if not re.search (filter, file):
                     continue
                 file_path = os.path.join (dir_path, file)
-                if "_(" in open(file_path, 'r').read():
+                if b"_(" in open(file_path, 'rb').read():
                     pot_files.append (file_path[len(top_srcdir)+1:])
 
     # Print result

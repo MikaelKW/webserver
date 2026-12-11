@@ -64,6 +64,10 @@
 #define DEFAULT_BIND         "127.0.0.1"
 #define RULE_PRE             "vserver!1!rule!"
 
+#ifndef PATH_PYTHON
+# define PATH_PYTHON         "python3"
+#endif
+
 static int                port          = DEFAULT_PORT;
 static char              *document_root = NULL;
 static char              *config_file   = NULL;
@@ -239,9 +243,9 @@ config_server (cherokee_server_t *srv)
 		                         "source!1!type = interpreter\n"
 		                         "source!1!timeout = " TIMEOUT "\n"
 		                         "source!1!host = %s\n"
-		                         "source!1!interpreter = %s/server.py %s %s %s\n"
+		                         "source!1!interpreter = %s %s/server.py %s %s %s\n"
 		                         "source!1!env_inherited = 1\n",
-		                         DEFAULT_UNIX_SOCKET, document_root,
+		                         DEFAULT_UNIX_SOCKET, PATH_PYTHON, document_root,
 		                         DEFAULT_UNIX_SOCKET, config_file,
 		                         (debug) ? "-x" : "");
 
@@ -251,9 +255,9 @@ config_server (cherokee_server_t *srv)
 		                         "source!1!type = interpreter\n"
 		                         "source!1!timeout = " TIMEOUT "\n"
 		                         "source!1!host = localhost:%d\n"
-		                         "source!1!interpreter = %s/server.py %d %s %s\n"
+		                         "source!1!interpreter = %s %s/server.py %d %s %s\n"
 		                         "source!1!env_inherited = 1\n",
-		                         scgi_port, document_root,
+		                         scgi_port, PATH_PYTHON, document_root,
 		                         scgi_port, config_file,
 		                         (debug) ? "-x" : "");
 	}
@@ -556,11 +560,7 @@ check_for_python (void)
 	int         re;
 	pid_t       pid;
 	int         exitcode = -1;
-#ifdef PATH_PYTHON2
-	char const *args[]   = {"env", PATH_PYTHON2, "-c", "raise SystemExit", NULL};
-#else
-	char const *args[]   = {"env", "python2", "-c", "raise SystemExit", NULL};
-#endif
+	char const *args[]   = {"env", PATH_PYTHON, "-c", "raise SystemExit", NULL};
 
 	pid = fork();
 	if (pid == -1) {
