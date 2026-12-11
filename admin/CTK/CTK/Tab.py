@@ -21,7 +21,7 @@
 #
 
 import string
-from Widget import Widget
+from .Widget import Widget
 
 # WARNING
 # -------
@@ -178,7 +178,7 @@ class Tab (Widget):
 
             tab_ref = ''
             for c in title:
-                if c in string.letters + string.digits:
+                if c in string.ascii_letters + string.digits:
                     tab_ref += c
                 else:
                     tab_ref += '_'

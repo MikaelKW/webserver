@@ -23,7 +23,7 @@
 #
 
 import sys
-import __builtin__
+from .compat import builtins as __builtin__
 
 #
 # Built-in functions
@@ -49,8 +49,8 @@ def Init():
         sys.setdefaultencoding('utf-8')
 
     # Add a few missing functions
-    if not __builtin__.__dict__.has_key('any'):
+    if 'any' not in __builtin__.__dict__:
         __builtin__.__dict__['any'] = builtin_any
 
-    if not __builtin__.__dict__.has_key('all'):
+    if 'all' not in __builtin__.__dict__:
         __builtin__.__dict__['all'] = builtin_all

@@ -22,12 +22,16 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import popen
 import re
 import sys
 import time
 import subprocess
+
+from CTK.compat import to_str, open_text
 
 from threading import Thread
 
@@ -45,7 +49,7 @@ def get_system_stats():
             _stats = System_stats__Darwin()
         elif sys.platform.startswith ('freebsd'):
             _stats = System_stats__FreeBSD()
-	elif sys.platform.startswith ('openbsd'):
+        elif sys.platform.startswith ('openbsd'):
             _stats = System_stats__OpenBSD()
         elif sys.platform.startswith ('sunos'):
             _stats = System_stats__Solaris()
@@ -93,10 +97,10 @@ class System_stats__Darwin (Thread, System_stats):
         self.vm_stat_fd = subprocess.Popen ("/usr/bin/vm_stat %d" %(self.CHECK_INTERVAL),
                                             shell=True, stdout = subprocess.PIPE)
 
-        line = self.vm_stat_fd.stdout.readline()
-        self._page_size = int (re.findall("page size of (\d+) bytes", line)[0])
+        line = to_str(self.vm_stat_fd.stdout.readline())
+        self._page_size = int (re.findall(r"page size of (\d+) bytes", line)[0])
 
-        first_line = self.vm_stat_fd.stdout.readline()
+        first_line = to_str(self.vm_stat_fd.stdout.readline())
         if 'comprs' in first_line:
             # OSX 10.9, https://developer.apple.com/library/mac/documentation/Darwin/Reference/ManPages/man1/vm_stat.1.html
             # free active specul inactive throttle wired prgable faults copy 0fill reactive purged file-backed anonymous cmprssed cmprssor dcomprs comprs pageins pageout swapins swapouts
@@ -146,14 +150,14 @@ class System_stats__Darwin (Thread, System_stats):
 
     def _read_cpu (self):
         # Read a new line
-        line = self.iostat_fd.stdout.readline().rstrip('\n')
+        line = to_str(self.iostat_fd.stdout.readline()).rstrip('\n')
 
         # Skip headers
-        if len(filter (lambda x: x not in " -.0123456789", line)):
+        if len([x for x in line if x not in " -.0123456789"]):
             return
 
         # Parse
-        parts = filter (lambda x: x, line.split(' '))
+        parts = [x for x in line.split(' ') if x]
         assert len(parts) == 6, parts
 
         self.cpu.user  = int(parts[0])
@@ -164,18 +168,18 @@ class System_stats__Darwin (Thread, System_stats):
     def _read_memory (self):
         def to_int (x):
             if x[-1] == 'K':
-                return long(x[:-1]) * 1024
-            return long(x)
+                return int(x[:-1]) * 1024
+            return int(x)
 
-        line = self.vm_stat_fd.stdout.readline().rstrip('\n')
+        line = to_str(self.vm_stat_fd.stdout.readline()).rstrip('\n')
 
         # Skip headers
-        if len(filter (lambda x: x not in " -.0123456789K", line)):
+        if len([x for x in line if x not in " -.0123456789K"]):
             return
 
         # Parse
-        tmp = filter (lambda x: x, line.split(' '))
-        values = [(to_int(x) * self._page_size) / 1024 for x in tmp]
+        tmp = [x for x in line.split(' ') if x]
+        values = [(to_int(x) * self._page_size) // 1024 for x in tmp]
 
         if self.vm_stat_type == 22:
             # free active specul inactive throttle wired prgable faults copy 0fill reactive purged file-backed anonymous cmprssed cmprssor dcomprs comprs pageins pageout swapins swapouts
@@ -224,7 +228,7 @@ class System_stats__Linux (Thread, System_stats):
     def _read_hostname (self):
         # Read /etc/hostname
         if os.access ("/etc/hostname", os.R_OK):
-            fd = open ("/etc/hostname", 'r')
+            fd = open_text ("/etc/hostname", 'r')
             self.hostname = fd.readline().strip()
             fd.close()
             return
@@ -353,7 +357,7 @@ class System_stats__Solaris (Thread, System_stats):
     def _read_mem_info (self):
         ret = popen.popen_sync ("/usr/sbin/prtconf")
 
-        tmp = re.findall ("Memory size.* (\d+) Megabytes", ret['stdout'], re.I)
+        tmp = re.findall (r"Memory size.* (\d+) Megabytes", ret['stdout'], re.I)
         if tmp:
             self.mem.total = int(tmp[0]) * 1024
 
@@ -363,7 +367,7 @@ class System_stats__Solaris (Thread, System_stats):
         tmp = re.findall ("^Status of.+processor", ret['stdout'], re.I)
         self.cpu.num = len(tmp)
 
-        tmp = re.findall ("operates at (\d+) MHz", ret['stdout'], re.I)
+        tmp = re.findall (r"operates at (\d+) MHz", ret['stdout'], re.I)
         if tmp:
             self.cpu.speed = '%s MHz' %(max([int(x) for x in tmp]))
 
@@ -374,17 +378,17 @@ class System_stats__Solaris (Thread, System_stats):
     def _read_cpu_and_memory (self):
         for tries in range(3):
             # Read a new line
-            line = self.vmstat_fd.stdout.readline().rstrip('\n')
+            line = to_str(self.vmstat_fd.stdout.readline()).rstrip('\n')
 
             # Skip headers
-            if len(filter (lambda x: x not in " -.0123456789", line)):
+            if len([x for x in line if x not in " -.0123456789"]):
                 if tries == 2:
                     return
                 continue
             break
 
         # Parse
-        fields = filter (lambda x: x, line.split(' '))
+        fields = [x for x in line.split(' ') if x]
 
         # CPU
         user = int(fields[-3])
@@ -430,7 +434,7 @@ class System_stats__FreeBSD (Thread, System_stats):
 
     def _read_info_hostname (self):
         # First try: uname()
-	self.hostname = os.uname()[1]
+        self.hostname = os.uname()[1]
         if self.hostname:
             return
 
@@ -444,14 +448,14 @@ class System_stats__FreeBSD (Thread, System_stats):
         self.hostname = "Unknown"
 
     def _read_info_cpu_and_mem (self):
-	# cpu related
+        # cpu related
         ncpus = 0
         vcpus = 0
-	clock = ''
+        clock = ''
 
         # mem related
-	psize  = 0
-	pcount = 0
+        psize  = 0
+        pcount = 0
 
         # Execute sysctl. Depending on the version of FreeBSD some of
         # these keys might not exist. Thus, /sbin/sysctl is executed
@@ -461,7 +465,7 @@ class System_stats__FreeBSD (Thread, System_stats):
         for key in ("hw.ncpu", "hw.clockrate", "hw.pagesize",
                     "kern.threads.virtual_cpu", "vm.stats.vm.v_page_count"):
             ret = popen.popen_sync ("/sbin/sysctl %s"%(key))
-            lines = filter (lambda x: x, ret['stdout'].split('\n'))
+            lines = [x for x in ret['stdout'].split('\n') if x]
 
             for line in lines:
                 parts = line.split()
@@ -476,38 +480,38 @@ class System_stats__FreeBSD (Thread, System_stats):
                 elif parts[0] == 'hw.pagesize:':
                     psize = int(parts[1])
 
-	# Deal with cores
+        # Deal with cores
         if vcpus:
-            self.cpu.num   = str (int(vcpus) / int(ncpus))
+            self.cpu.num   = str (int(vcpus) // int(ncpus))
             self.cpu.cores = vcpus
         else:
             self.cpu.num   = int (ncpus)
             self.cpu.cores = int (ncpus)
 
         # Global speed
-	self.cpu.speed = '%s MHz' %(clock)
+        self.cpu.speed = '%s MHz' %(clock)
 
-	# Physical mem
-	self.mem.total = (psize * pcount) / 1024
+        # Physical mem
+        self.mem.total = (psize * pcount) // 1024
 
     def _read_cpu_and_memory (self):
-	# Read a new line
-        line = self.vmstat_fd.stdout.readline().rstrip('\n')
+        # Read a new line
+        line = to_str(self.vmstat_fd.stdout.readline()).rstrip('\n')
 
         # Skip headers
-	if len(filter (lambda x: x not in " -.0123456789", line)):
-	    return
+        if len([x for x in line if x not in " -.0123456789"]):
+            return
 
         # Parse
-	parts = filter (lambda x: x, line.split(' '))
+        parts = [x for x in line.split(' ') if x]
 
         # Memory
         self.mem.free = int(parts[4])
         self.mem.used = self.mem.total - self.mem.free
 
         # CPU
-	self.cpu.idle  = int(parts[-1])
-	self.cpu.usage = 100 - self.cpu.idle
+        self.cpu.idle  = int(parts[-1])
+        self.cpu.usage = 100 - self.cpu.idle
 
     def run (self):
         while True:
@@ -543,7 +547,7 @@ class System_stats__OpenBSD (Thread, System_stats):
 
         # Second try: sysctl()
         ret = popen.popen_sync ("/sbin/sysctl -n kern.hostname")
-	self.hostname = ret['stdout'].rstrip()
+        self.hostname = ret['stdout'].rstrip()
         if self.hostname:
             return
 
@@ -553,7 +557,7 @@ class System_stats__OpenBSD (Thread, System_stats):
     def _read_cpu_and_mem_info (self):
         # Execute sysctl
         ret = popen.popen_sync ("/sbin/sysctl hw.ncpufound hw.ncpu hw.cpuspeed hw.physmem")
-        lines = filter (lambda x: x, ret['stdout'].split('\n'))
+        lines = [x for x in ret['stdout'].split('\n') if x]
 
         # Parse output
 
@@ -580,7 +584,7 @@ class System_stats__OpenBSD (Thread, System_stats):
         if vcpus:
             self.cpu.num   = ncpus
             self.cpu.cores = vcpus
-	else:
+        else:
             self.cpu.num   = int (ncpus)
             self.cpu.cores = int (ncpus)
 
@@ -588,18 +592,18 @@ class System_stats__OpenBSD (Thread, System_stats):
         self.cpu.speed = '%s MHz' %(clock)
 
         # Physical mem
-        self.mem.total =  int (pmem) / 1024
+        self.mem.total =  int (pmem) // 1024
 
     def _read_cpu (self):
         # Read a new line
-        line = self.vmstat_fd.stdout.readline().rstrip('\n')
+        line = to_str(self.vmstat_fd.stdout.readline()).rstrip('\n')
 
         # Skip headers
-        if len(filter (lambda x: x not in " -.0123456789", line)):
+        if len([x for x in line if x not in " -.0123456789"]):
             return
 
         # Parse
-        parts = filter (lambda x: x, line.split(' '))
+        parts = [x for x in line.split(' ') if x]
 
         # For OpenBSD there are 19 fields output from vmstat
         if not len(parts) == 19:
@@ -610,13 +614,13 @@ class System_stats__OpenBSD (Thread, System_stats):
 
     def _read_memory (self):
         # Read a new line
-        line = self.vmstat_fd.stdout.readline().rstrip('\n')
+        line = to_str(self.vmstat_fd.stdout.readline()).rstrip('\n')
         # Skip headers
-        if len(filter (lambda x: x not in " -.0123456789", line)):
+        if len([x for x in line if x not in " -.0123456789"]):
             return
 
         # Parse
-        values = filter (lambda x: x, line.split(' '))
+        values = [x for x in line.split(' ') if x]
 
         if not len(values) == 19:
                 return
@@ -633,19 +637,19 @@ class System_stats__OpenBSD (Thread, System_stats):
 if __name__ == '__main__':
     sys_stats = get_system_stats()
 
-    print "Hostname:",   sys_stats.hostname
-    print "Speed:",      sys_stats.cpu.speed
-    print "Processors:", sys_stats.cpu.num
-    print "Cores:",      sys_stats.cpu.cores
+    print("Hostname:",   sys_stats.hostname)
+    print("Speed:",      sys_stats.cpu.speed)
+    print("Processors:", sys_stats.cpu.num)
+    print("Cores:",      sys_stats.cpu.cores)
 
     while True:
-        print "CPU:",
-        print 'used', sys_stats.cpu.usage,
-        print 'idle', sys_stats.cpu.idle
+        print("CPU:", end=' ')
+        print('used', sys_stats.cpu.usage, end=' ')
+        print('idle', sys_stats.cpu.idle)
 
-        print "MEMORY:",
-        print 'total', sys_stats.mem.total,
-        print 'used',  sys_stats.mem.used,
-        print 'free',  sys_stats.mem.free
+        print("MEMORY:", end=' ')
+        print('total', sys_stats.mem.total, end=' ')
+        print('used',  sys_stats.mem.used, end=' ')
+        print('free',  sys_stats.mem.free)
 
         time.sleep(1)

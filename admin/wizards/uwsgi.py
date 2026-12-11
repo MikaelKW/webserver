@@ -35,10 +35,15 @@ import sys
 import socket
 import re
 import CTK
+from CTK.compat import open_text
 import Wizard
 import validations
 from xml.dom import minidom
-import ConfigParser
+try:
+    import ConfigParser
+except ImportError:
+    # Python 3
+    import configparser as ConfigParser
 
 try:
     import yaml
@@ -372,7 +377,12 @@ def uwsgi_get_socket(filename):
 
     elif filename.endswith('.ini'):
         try:
-            c = ConfigParser.ConfigParser()
+            try:
+                # Python 3: accept repeated sections and options, and
+                # strip inline ';' comments, as Python 2 did
+                c = ConfigParser.ConfigParser(strict=False, inline_comment_prefixes=(';',))
+            except TypeError:
+                c = ConfigParser.ConfigParser()
             c.read(filename)
             s = c.get('uwsgi', 'socket')
         except:
@@ -380,7 +390,7 @@ def uwsgi_get_socket(filename):
 
     elif filename.endswith('.yml') and UWSGI_HAS_YAML:
         try:
-            fd = open(filename, 'r')
+            fd = open_text(filename, 'r')
             y = yaml.load(fd)
             s = y['uwsgi']['socket']
             fd.close()
@@ -440,9 +450,9 @@ CTK.publish ('^/wizard/vserver/uwsgi/2$', LocalSource)
 CTK.publish ('^/wizard/vserver/uwsgi/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/uwsgi$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/uwsgi/2$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/uwsgi/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/uwsgi$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/uwsgi/2$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/uwsgi/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

@@ -31,6 +31,7 @@
 import os
 import re
 import CTK
+from CTK.compat import open_text
 import Wizard
 import validations
 from util import *
@@ -245,7 +246,7 @@ def django_figure_media_prefix (local_django_dir):
 
     # Red the file
     if os.path.exists (fullpath):
-        content = open(fullpath, "r").read()
+        content = open_text(fullpath, "r").read()
         tmp = re.findall (r"\s*ADMIN_MEDIA_PREFIX\s*=\s*['\"](.*)['\"]", content)
         if tmp:
             prefix = tmp[0]
@@ -268,7 +269,7 @@ def is_django_dir (path):
     try:
         validations.is_local_file_exists (manage)
     except:
-        raise ValueError, _("Directory doesn't look like a Django based project.")
+        raise ValueError(_("Directory doesn't look like a Django based project."))
     return path
 
 
@@ -290,9 +291,9 @@ CTK.publish ('^/wizard/vserver/django/2$', LocalSource)
 CTK.publish ('^/wizard/vserver/django/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/django$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/django/2$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/django/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/django$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/django/2$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/django/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

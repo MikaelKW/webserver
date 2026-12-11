@@ -29,6 +29,7 @@ import socket
 import subprocess
 
 import CTK
+from CTK.compat import to_str, cmp
 
 
 #
@@ -50,9 +51,9 @@ def run (command, stdout=True, stderr=False, retcode=False):
     p = subprocess.Popen (command, **args)
 
     if stdout:
-        stdout_output = p.stdout.read()
+        stdout_output = to_str (p.stdout.read())
     if stderr:
-        stderr_output = p.stderr.read()
+        stderr_output = to_str (p.stderr.read())
 
     if stdout:
         p.stdout.close()
@@ -177,7 +178,7 @@ def cfg_source_find_empty_port (n_ports=1):
 
     pport = 1025
     while pport+n_ports < 65535:
-        pports = range(pport, pport + n_ports)
+        pports = list(range(pport, pport + n_ports))
         for x in pports:
             if x in ports:
                 pport += 1
@@ -285,7 +286,7 @@ def path_find_binary (executable, extra_dirs=[], custom_test=None, default=None)
     # $PATH
     env_path = os.getenv("PATH")
     if env_path:
-        dirs += filter (lambda x: x, env_path.split(":"))
+        dirs += [x for x in env_path.split(":") if x]
 
     # Check
     if type(executable) != list:

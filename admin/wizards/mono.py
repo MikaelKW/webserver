@@ -260,7 +260,7 @@ def is_mono_dir (path):
     if 'index.aspx' in files or 'default.aspx' in files:
         return path
 
-    raise ValueError, _(ERROR_NO_MONO)
+    raise ValueError(_(ERROR_NO_MONO))
 
 VALS = [
     ('%s!mono_dir'     %(PREFIX), validations.is_not_empty),
@@ -282,9 +282,9 @@ CTK.publish ('^/wizard/vserver/mono/2$', LocalSource)
 CTK.publish ('^/wizard/vserver/mono/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/mono$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/mono/2$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/mono/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/mono$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/mono/2$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/mono/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

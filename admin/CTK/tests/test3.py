@@ -1,3 +1,5 @@
+from __future__ import print_function
+
 import CTK
 
 TABLE = [
@@ -10,7 +12,7 @@ TABLE = [
 ]
 
 def table_reordered (post_key):
-    print "New Order", CTK.post[post_key].split(',')
+    print("New Order", CTK.post[post_key].split(','))
     return "{'ret': 'ok'}"
 
 def default():

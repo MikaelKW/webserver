@@ -111,7 +111,7 @@ class NextStep (CTK.Container):
             self += CTK.DruidButtonsPanel_Cancel()
 
     def _can_proceed (self):
-        mods = filter(lambda x: 'streaming' in x, os.listdir(CHEROKEE_PLUGINDIR))
+        mods = [x for x in os.listdir(CHEROKEE_PLUGINDIR) if 'streaming' in x]
         if not len(mods):
             self._msg = _("The media streaming plug-in is not installed.")
             return False
@@ -127,5 +127,5 @@ class NextStep (CTK.Container):
 
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/streaming$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/streaming$',   Welcome)
 CTK.publish (r'^%s'%(APPLY), Commit, method="POST")

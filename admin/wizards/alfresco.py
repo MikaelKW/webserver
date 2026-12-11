@@ -237,9 +237,9 @@ CTK.publish ('^/wizard/vserver/alfresco/2$', Common)
 CTK.publish ('^/wizard/vserver/alfresco/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/alfresco$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/alfresco/2$', Common)
-CTK.publish ('^/wizard/vserver/(\d+)/alfresco/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/alfresco$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/alfresco/2$', Common)
+CTK.publish (r'^/wizard/vserver/(\d+)/alfresco/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

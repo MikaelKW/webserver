@@ -28,8 +28,8 @@ import Cherokee
 import configured
 from CTK.util import formatter
 
-from urllib import quote, unquote, urlencode
-from httplib import HTTPConnection
+from CTK.compat import quote, unquote, urlencode, httplib
+HTTPConnection = httplib.HTTPConnection
 
 URL_BTS         = 'http://bugs.cherokee-project.com/new'
 URL_REPORT_HOST = 'www.cherokee-project.com'

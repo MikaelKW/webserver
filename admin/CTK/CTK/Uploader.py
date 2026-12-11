@@ -22,11 +22,18 @@
 
 import os
 import tempfile
-from cgi import FieldStorage
+try:
+    from cgi import FieldStorage
+except ImportError:
+    # Python 3.13 and later have no cgi module, and no FieldStorage
+    # class to read uploads with. cherokee-admin does not use uploads.
+    class FieldStorage:
+        def __init__ (self, *args, **kwargs):
+            raise NotImplementedError ("File uploads need the cgi module")
 
-from Server import publish, get_scgi
-from Widget import Widget
-from PageCleaner import Uniq_Block
+from .Server import publish, get_scgi
+from .Widget import Widget
+from .PageCleaner import Uniq_Block
 
 
 HEADERS = [

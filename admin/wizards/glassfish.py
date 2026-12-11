@@ -235,9 +235,9 @@ CTK.publish ('^/wizard/vserver/glassfish/2$', Common)
 CTK.publish ('^/wizard/vserver/glassfish/3$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/glassfish$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/glassfish/2$', Common)
-CTK.publish ('^/wizard/vserver/(\d+)/glassfish/3$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/glassfish$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/glassfish/2$', Common)
+CTK.publish (r'^/wizard/vserver/(\d+)/glassfish/3$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

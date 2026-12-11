@@ -1,9 +1,11 @@
 # -*- coding: utf-8 -*-
 
+from __future__ import print_function
+
 import CTK
 
 def commit():
-    print CTK.post
+    print(CTK.post)
     return {'ret': 'ok'}
 
 def default():

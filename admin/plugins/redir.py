@@ -66,7 +66,7 @@ class Plugin_redir (Handler.PluginHandler):
 
             CTK.cfg.normalize (key)
             keys = CTK.cfg.keys (key)
-            keys.sort(lambda x,y: cmp(int(x), int(y)))
+            keys.sort (key=int)
 
             self += CTK.RawHTML ("<h3>%s</h3>" % (_('Rule list')))
             if not keys:

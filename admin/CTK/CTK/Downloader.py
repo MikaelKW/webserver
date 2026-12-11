@@ -20,16 +20,18 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import time
-import urllib2
+from .compat import urllib_request as urllib2
 import tempfile
 import threading
 
-import JS
-from Box import Box
-from ProgressBar import ProgressBar
-from Server import publish, request
+from . import JS
+from .Box import Box
+from .ProgressBar import ProgressBar
+from .Server import publish, request
 
 JS_UPDATING = """
 function update_progress_%(id)s() {
@@ -111,11 +113,16 @@ class DownloadEntry (threading.Thread):
         # HTTP Request
         try:
             self.response = self.opener.open (self.request)
-        except Exception, e:
-            print e
+        except Exception as e:
+            print(e)
             self.status = 'error'
 
-        length = self.response.headers.getheaders("Content-Length")
+        headers = self.response.headers
+        if hasattr (headers, 'get_all'):
+            # Python 3
+            length = headers.get_all("Content-Length")
+        else:
+            length = headers.getheaders("Content-Length")
         if length:
             self.size = int(length[0])
         else:
@@ -128,7 +135,7 @@ class DownloadEntry (threading.Thread):
 
         # Temporal storage
         fd, path = tempfile.mkstemp()
-        self.target_temp = os.fdopen (fd, "w+")
+        self.target_temp = os.fdopen (fd, "w+b")
         self.target_path = path
 
         # Read response
@@ -143,8 +150,8 @@ class DownloadEntry (threading.Thread):
                     self.target_temp.close()
                     break
                 self.target_temp.write (chunk)
-            except Exception, e:
-                print e
+            except Exception as e:
+                print(e)
                 # Error
                 self.status = 'error'
                 break
@@ -168,7 +175,7 @@ def DownloadEntry_Factory (url, *args, **kwargs):
 
 def DownloadEntry_Exists (url):
     global downloads
-    return downloads.has_key (url)
+    return url in downloads
 
 class DownloadReport:
     lock = threading.RLock()

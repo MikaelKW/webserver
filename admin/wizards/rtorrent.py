@@ -137,7 +137,7 @@ def is_valid_webdir (web_dir):
 
     rule = cfg_vsrv_rule_find_regexp (vsrv_pre, '^'+web_dir)
     if rule:
-        raise ValueError, _("Already configured: %s"%(web_dir))
+        raise ValueError(_("Already configured: %s"%(web_dir)))
 
     return web_dir
 
@@ -147,8 +147,8 @@ VALS = [
 ]
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/rtorrent$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/rtorrent/2$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/rtorrent$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/rtorrent/2$', LocalSource)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)
