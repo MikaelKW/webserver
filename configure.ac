@@ -1070,7 +1070,11 @@ if test "$WITH_OPENSSL" != "no"; then
     fi
 
     AC_CHECK_LIB(crypto, BN_init)
+
+    save_CPPFLAGS="$CPPFLAGS"
+    CPPFLAGS="$CPPFLAGS $LIBSSL_CFLAGS"
     AC_CHECK_HEADERS([openssl/engine.h])
+    CPPFLAGS="$save_CPPFLAGS"
     AC_CHECK_LIB(ssl, SSL_accept, [have_openssl=yes], [have_openssl=no], $LIBSSL_LIBS)
 
     if test "$have_openssl" = "yes"; then
