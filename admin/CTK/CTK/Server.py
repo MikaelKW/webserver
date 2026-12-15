@@ -22,23 +22,21 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import re
 import sys
-import types
 import errno
 import threading
 import traceback
-import urlparse
 
-import pyscgi
-import Cookie
-import Config
+from . import pyscgi
+from . import Config
+from .compat import urlsplit, cookies, escape_html, class_types
 
-from util import json_dump
-from Post import Post
-from HTTP import HTTP_Response, HTTP_Error
-
-from cgi import escape as escape_html
+from .util import json_dump
+from .Post import Post
+from .HTTP import HTTP_Response, HTTP_Error
 
 
 class PostValidator:
@@ -61,10 +59,10 @@ class PostValidator:
 
                         try:
                             tmp = func (val)
-                        except UserWarning, e:
-                            errors[key] = str(e[0])
-                            tmp = str(e[1])
-                        except Exception, e:
+                        except UserWarning as e:
+                            errors[key] = str(e.args[0])
+                            tmp = str(e.args[1])
+                        except Exception as e:
                             errors[key] = str(e)
                             ret = "unsatisfactory"
                             break
@@ -123,11 +121,11 @@ class ServerHandler (pyscgi.SCGIHandler):
             return
 
         # Refer SCGI object by thread
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         my_thread.scgi_conn   = self
         my_thread.request_url = url
 
-        base_path = urlparse.urlsplit(url).path
+        base_path = urlsplit(url).path
         if len(base_path) > 1 and base_path[-1] == '/':
             base_path = base_path[:-1]  # remove trailing '/' if it exists
 
@@ -160,7 +158,7 @@ class ServerHandler (pyscgi.SCGIHandler):
                     return self.response
 
                 elif type(ret) == dict:
-                    info = json_dump(dict(ret.items() + warnings.items()))
+                    info = json_dump(dict(list(ret.items()) + list(warnings.items())))
                     self.response += info
                     self.response['Content-Type'] = "application/json"
                     return self.response
@@ -179,7 +177,7 @@ class ServerHandler (pyscgi.SCGIHandler):
         def manage_exception():
             # Print the backtrace
             info = traceback.format_exc()
-            print >> sys.stderr, info
+            print(info, file=sys.stderr)
 
             # Custom error management
             if error.page:
@@ -188,8 +186,8 @@ class ServerHandler (pyscgi.SCGIHandler):
                     response = HTTP_Response (error=500, body=page.Render())
                     self.send (str(response))
                     return
-                except Exception, e:
-                    print "!!!!!!", e
+                except Exception as e:
+                    print("!!!!!!", e)
                     pass
 
             # No error handling page
@@ -200,13 +198,13 @@ class ServerHandler (pyscgi.SCGIHandler):
             content = self._do_handle()
             self.send (str(content))
 
-        except OSError, e:
+        except OSError as e:
             if e.errno == errno.EPIPE:
                 # The web server closed the SCGI socket
                 return
             manage_exception()
 
-        except Exception, desc:
+        except Exception as desc:
             manage_exception()
 
 
@@ -241,18 +239,14 @@ class Server:
         self._scgi = pyscgi.ServerFactory (*args, **kwargs)
 
         # Figure plug-in paths
-        from Plugin import figure_plugin_paths
+        from .Plugin import figure_plugin_paths
         self.plugin_paths = figure_plugin_paths()
 
     def sort_routes (self):
-        def __cmp(x,y):
-            lx = len(x._regex)
-            ly = len(y._regex)
-            return cmp(ly,lx)
-
         self.lock.acquire()
         try:
-            self._web_paths.sort(__cmp)
+            # Longest regular expressions first
+            self._web_paths.sort(key=lambda x: -len(x._regex))
         finally:
             self.lock.release()
 
@@ -265,7 +259,7 @@ class Server:
                 if r._regex == route_obj._regex:
                     to_remove.append (r)
 
-            self._web_paths = filter (lambda x: x not in to_remove, self._web_paths)
+            self._web_paths = [x for x in self._web_paths if x not in to_remove]
 
             # Insert
             self._web_paths.append (route_obj)
@@ -281,7 +275,7 @@ class Server:
                 if r._regex == path:
                     to_remove.append (r)
 
-            self._web_paths = filter (lambda x: x not in to_remove, self._web_paths)
+            self._web_paths = [x for x in self._web_paths if x not in to_remove]
         finally:
             self.lock.release()
 
@@ -295,7 +289,7 @@ class Server:
         except KeyboardInterrupt:
             self.exiting = True
 
-        print "\r", "CTK Back-end Server exiting.."
+        print("\r", "CTK Back-end Server exiting..")
         self._scgi.server_close()
 
 
@@ -327,12 +321,12 @@ def get_server():
 
 def get_scgi():
     """Retrieve SCGI object for current connection"""
-    my_thread = threading.currentThread()
+    my_thread = threading.current_thread()
     return my_thread.scgi_conn
 
 def init (*args, **kwargs):
     # Init CTK
-    import Init
+    from . import Init
     Init.Init()
 
     # Server
@@ -379,7 +373,7 @@ def publish (regex_url, klass, **kwargs):
     """Publish a path given by the regex_url regular expression, and
     map it to the class of function given by the klass argument"""
     # Instance object
-    if type(klass) == types.ClassType:
+    if isinstance(klass, class_types):
         obj = klass()
     else:
         obj = Publish_FakeClass (klass)
@@ -403,14 +397,14 @@ def unpublish (regex_url):
 
 class _Cookie:
     def __setitem__ (self, name, value):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         response = my_thread.scgi_conn.response
         response['Set-Cookie'] = "%s=%s" %(name, value)
 
     def get_val (self, name, default=None):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         scgi = my_thread.scgi_conn
-        cookie = Cookie.SimpleCookie(scgi.env.get('HTTP_COOKIE', ''))
+        cookie = cookies.SimpleCookie(scgi.env.get('HTTP_COOKIE', ''))
         if name in cookie:
             return cookie[name].value
         else:
@@ -422,7 +416,7 @@ class _Cookie:
 
 class _Post:
     def get_val (self, name, default=None):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.get_val(name, default)
 
@@ -430,38 +424,38 @@ class _Post:
         return self.get_val (name, None)
 
     def __iter__ (self):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.__iter__()
 
     def __str__ (self):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return str(post)
 
     def pop (self, *args):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.pop(*args)
 
     def keys (self, *args):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.keys(*args)
 
     def get_all (self, *args):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.get_all(*args)
 
     def get_raw (self):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         post = my_thread.post
         return post.raw_post
 
 class _Request:
     def _get_request_url (self):
-        my_thread = threading.currentThread()
+        my_thread = threading.current_thread()
         return my_thread.request_url
 
     def _get_request_headers (self):

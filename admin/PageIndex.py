@@ -33,8 +33,6 @@ import About
 
 import os
 import time
-import urllib
-import urllib2
 import re
 
 from util import *

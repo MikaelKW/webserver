@@ -23,6 +23,8 @@
 import time
 import calendar
 
+from .compat import to_bytes
+
 class HTTP_Response:
     """
     Base class for HTTP responses. Can be used to return specific HTTP
@@ -96,7 +98,7 @@ class HTTP_Response:
 
         # Add default headers
         if not "content-length:" in all_lower:
-            self['Content-Length'] = len(self.body)
+            self['Content-Length'] = len(to_bytes(self.body))
 
         if not "content-type:" in all_lower:
             self['Content-Type'] = 'text/html'

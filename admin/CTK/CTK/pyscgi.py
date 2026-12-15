@@ -35,13 +35,14 @@ This module has been written as part of the Cherokee project:
 # ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 # POSSIBILITY OF SUCH DAMAGE.
 
-import SocketServer
 import traceback
 import socket
 import errno
 import time
 import sys
 import os
+
+from .compat import socketserver as SocketServer, to_bytes, to_str
 
 __version__   = '1.16.1'
 __author__    = 'Alvaro Lopez Ortega'
@@ -56,7 +57,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         SocketServer.StreamRequestHandler.__init__ (self, request, client_address, server)
 
     def __safe_read (self, length):
-        info = ''
+        info = b''
         while True:
             if len(info) >= length:
                 return info
@@ -68,7 +69,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
                 if not len(chunk):
                     return info
                 info += chunk
-            except OSError, e:
+            except OSError as e:
                 if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINPROGRESS):
                     if chunk:
                         info += chunk
@@ -78,6 +79,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
                 raise
 
     def send(self, buf):
+        buf     = to_bytes(buf)
         pending = len(buf)
         offset  = 0
 
@@ -89,42 +91,42 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
                 sent = os.write (self.wfile.fileno(), buf[offset:])
                 pending -= sent
                 offset  += sent
-            except OSError, e:
+            except OSError as e:
                 if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINPROGRESS):
                     time.sleep(0.001)
                     continue
                 raise
 
     def __read_netstring_size (self):
-        size = ""
+        size = b""
         while True:
             c = self.__safe_read(1)
-            if c == ':':
+            if c == b':':
                 break
             elif not c:
-                raise IOError, 'Malformed netstring'
+                raise IOError('Malformed netstring')
             size += c
-        return long(size)
+        return int(size)
 
     def __read_netstring (self):
-        data = ""
+        data = b""
         size = self.__read_netstring_size()
         while size > 0:
             s = self.__safe_read(size)
             if not s:
-                raise IOError, 'Malformed netstring'
+                raise IOError('Malformed netstring')
             data += s
             size -= len(s)
-            if self.__safe_read(1) != ',':
-                raise IOError, 'Missing netstring terminator'
+            if self.__safe_read(1) != b',':
+                raise IOError('Missing netstring terminator')
         return data
 
     def __read_env (self):
-        headers = self.__read_netstring()
+        headers = to_str(self.__read_netstring())
         items   = headers.split('\0')[:-1]
         itemsn  = len(items)
         if itemsn % 2 != 0:
-            raise Exception, 'Malformed headers'
+            raise Exception('Malformed headers')
         for i in range(0, itemsn, 2):
             self.env[items[i]] = items[i+1]
 
@@ -132,7 +134,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         if self.post:
             return
 
-        if not self.env.has_key('CONTENT_LENGTH'):
+        if 'CONTENT_LENGTH' not in self.env:
             return
 
         length = int(self.env['CONTENT_LENGTH'])
@@ -144,7 +146,7 @@ class SCGIHandler (SocketServer.StreamRequestHandler):
         try:
             self.handle_request()
         except:
-            if sys.exc_type != SystemExit:
+            if sys.exc_info()[0] != SystemExit:
                 traceback.print_exc()  # Print the error
 
         try: # Closes wfile and rfile
@@ -230,7 +232,7 @@ class ThreadingTCPServer_Custom (ThreadingMixIn_Custom, SocketServer.TCPServer):
 
         # If none successfully bind report error
         if not s:
-            raise socket.error, "Could not create server socket"
+            raise socket.error("Could not create server socket")
 
         self.socket = s
 

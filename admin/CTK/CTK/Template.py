@@ -24,8 +24,9 @@ import os
 import stat
 import inspect
 
-from Widget import Widget
-from util import formatter
+from .Widget import Widget
+from .util import formatter
+from .compat import open_text
 
 class Template (Widget):
     cache = {}
@@ -36,13 +37,13 @@ class Template (Widget):
         self.content  = None
         self.vars     = {}
 
-        if kwargs.has_key('filename'):
+        if 'filename' in kwargs:
             self.filename = kwargs['filename']
-        elif kwargs.has_key('content'):
+        elif 'content' in kwargs:
             self.content  = kwargs['content']
 
     def _content_update (self):
-        content = open(self.filename, 'r').read()
+        content = open_text(self.filename, 'r').read()
         mtime   = os.stat (self.filename)[stat.ST_MTIME]
         Template.cache[self.filename] = {'mtime':   mtime,
                                          'content': content}

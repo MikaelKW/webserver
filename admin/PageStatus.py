@@ -94,7 +94,7 @@ class Render:
 
             # Build the Virtual Server list
             vservers = CTK.cfg.keys('vserver')
-            vservers.sort (lambda x,y: cmp(int(x), int(y)))
+            vservers.sort (key=int)
             vservers.reverse()
 
             # Special Panel entries
@@ -128,5 +128,5 @@ class Render:
 
 
 CTK.publish (r'^%s$'               %(URL_BASE), Render)
-CTK.publish ('^%s/content/[\d]+$'  %(URL_BASE), Render_Content)
+CTK.publish (r'^%s/content/[\d]+$'  %(URL_BASE), Render_Content)
 CTK.publish ('^%s/content/general$'%(URL_BASE), Render_Content)

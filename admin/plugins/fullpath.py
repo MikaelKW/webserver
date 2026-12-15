@@ -74,7 +74,7 @@ class Plugin_fullpath (RulePlugin):
     def GUI_mod (self):
         pre = '%s!fullpath'%(self.key)
         tmp = CTK.cfg.keys (pre)
-        tmp.sort(lambda x,y: cmp(int(x), int(y)))
+        tmp.sort (key=int)
 
         if tmp:
             table = CTK.Table({'id': 'rule-table-fullpath'})

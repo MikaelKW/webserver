@@ -23,7 +23,10 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import CTK
+from CTK.compat import open_text
 import Page
 import Cherokee
 
@@ -83,7 +86,7 @@ class ConfigCreator:
             try:
                 os.mkdir (dirname)
             except:
-                print "ERROR: Could not create directory '%s'" %(dirname)
+                print("ERROR: Could not create directory '%s'" %(dirname))
                 return False
 
         # Configuration content
@@ -94,19 +97,19 @@ class ConfigCreator:
         conf_sample_dev = os.path.join (os.path.realpath (__file__ + '/../../%s'%(template_file)))
 
         if os.path.exists (conf_sample_sys):
-            content += open(conf_sample_sys, 'r').read()
+            content += open_text(conf_sample_sys, 'r').read()
         elif os.path.exists (conf_sample_dev):
-            content += open(conf_sample_dev, 'r').read()
+            content += open_text(conf_sample_dev, 'r').read()
         else:
             content += CHEROKEE_MIN_DEFAULT_CONFIG
 
         # Write it
         try:
-            f = open(filename, 'w+')
+            f = open_text(filename, 'w+')
             f.write (content)
             f.close()
         except:
-            print "ERROR: Could not open '%s' for writing" %(filename)
+            print("ERROR: Could not open '%s' for writing" %(filename))
             return False
 
         CTK.cfg.load()

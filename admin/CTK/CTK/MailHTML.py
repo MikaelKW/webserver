@@ -22,6 +22,8 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import smtplib
 
 from email.mime.text import MIMEText
@@ -75,7 +77,7 @@ class MailHTML:
         for entry in self.chunks:
             kind, text, props = entry
 
-            if props.has_key('txt_only'):
+            if 'txt_only' in props:
                 continue
 
             if kind == 'raw':
@@ -105,7 +107,7 @@ class MailHTML:
         for entry in self.chunks:
             kind, text, props = entry
 
-            if props.has_key('html_only'):
+            if 'html_only' in props:
                 continue
 
             if kind == 'raw':
@@ -227,4 +229,4 @@ if __name__ == "__main__":
     mail.add ("This is the second one")
     mail.add ("And this is the last one")
 
-    print mail
+    print(mail)

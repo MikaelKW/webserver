@@ -36,6 +36,7 @@ from select import select
 
 # Cheroke-admin
 import popen
+from CTK.compat import to_str
 from util import *
 from consts import *
 from configured import *
@@ -92,7 +93,7 @@ class PID:
         # Try to find the Cherokee process
         for l in ps.split("\n"):
             if "cherokee " in l and "-C %s"%(CTK.cfg.file) in l:
-                pid = filter (lambda x: x.isdigit(), l.split())[0]
+                pid = [x for x in l.split() if x.isdigit()][0]
                 self.pid = int(pid)
 
 
@@ -153,9 +154,9 @@ class Server:
             if stdout_fd in r:
                 data = ''
                 try:
-                    data = os.read (stdout_fd, READ_CHUNK_SIZE)
-                except OSError, e:
-                    if e[0] in (errno.EAGAIN,):
+                    data = to_str (os.read (stdout_fd, READ_CHUNK_SIZE))
+                except OSError as e:
+                    if e.args[0] in (errno.EAGAIN,):
                         raise
                 if data:
                     stdout += data
@@ -164,9 +165,9 @@ class Server:
             if stderr_fd in r:
                 data = ''
                 try:
-                    data = os.read (stderr_fd, READ_CHUNK_SIZE)
-                except OSError, e:
-                    if e[0] in (errno.EAGAIN,):
+                    data = to_str (os.read (stderr_fd, READ_CHUNK_SIZE))
+                except OSError as e:
+                    if e.args[0] in (errno.EAGAIN,):
                         raise
                 if data:
                     stderr += data
@@ -212,7 +213,7 @@ class Support:
 
     def has_plugin (self, name):
         try:
-            mods = filter(lambda x: name in x, os.listdir(CHEROKEE_PLUGINDIR))
+            mods = [x for x in os.listdir(CHEROKEE_PLUGINDIR) if name in x]
             if len(mods) >= 1:
                 return True
         except:
@@ -290,8 +291,8 @@ def _pid_kill (pid):
         try:
             os.waitpid (pid, 0)
             return True
-        except OSError, e:
-            if e[0] == errno.ECHILD:
+        except OSError as e:
+            if e.args[0] == errno.ECHILD:
                 return True
             time.sleep (0.5)
             retries -= 1

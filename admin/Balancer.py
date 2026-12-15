@@ -58,7 +58,7 @@ class PluginBalancer (CTK.Plugin):
 
             CTK.cfg.normalize ('%s!source'%(key))
             balancer_sources = CTK.cfg.keys ('%s!source'%(key))
-            balancer_sources.sort(lambda x,y: cmp(int(x), int(y)))
+            balancer_sources.sort (key=int)
 
             if not balancer_sources:
                 self += CTK.Notice ('warning', CTK.RawHTML (_(NO_SOURCE_WARNING)))

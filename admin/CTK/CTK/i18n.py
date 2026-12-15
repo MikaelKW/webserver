@@ -24,8 +24,8 @@
 
 import os
 import sys
-import types
-import __builtin__
+
+from .compat import PY3, builtins as __builtin__
 
 # Global
 active_lang = ''
@@ -33,10 +33,10 @@ active_lang = ''
 #
 # Init
 #
-if not __builtin__.__dict__.has_key('_'):
+if '_' not in __builtin__.__dict__:
     __builtin__.__dict__['_'] = lambda x: x
 
-if not __builtin__.__dict__.has_key('N_'):
+if 'N_' not in __builtin__.__dict__:
     __builtin__.__dict__['N_'] = lambda x: x
 
 try:
@@ -50,14 +50,14 @@ except ImportError:
 #
 def underscore_wrapper (x):
     # Feed unicode
-    if type(x) != types.UnicodeType:
+    if type(x) != unicode:
         x = unicode(x, 'UTF-8')
 
     # Translate using the original gettext function
     re = __builtin__.__dict__['_orig'] (x)
 
     # Transform the output to UTF-8
-    if type(re) == types.UnicodeType:
+    if type(re) == unicode:
         re = re.encode ('UTF-8')
 
     return re
@@ -69,6 +69,10 @@ def unicode_utf8_workaround():
     # rather than UTF-8, and to convert the translated strings back
     # to UTF-8 to be consumed by CTK. [workaround]
     #
+    # Python 3 handles text as Unicode, so it needs no conversion.
+    if PY3:
+        return
+
     __builtin__.__dict__['_orig'] = __builtin__.__dict__['_']
     __builtin__.__dict__['_']     = underscore_wrapper
 
@@ -76,6 +80,10 @@ def unicode_utf8_workaround():
 def install (*args, **kwargs):
     if not 'gettext' in sys.modules:
         return
+
+    # Python 3's gettext always returns Unicode, and has no 'unicode' argument
+    if PY3:
+        kwargs.pop ('unicode', None)
 
     gettext.install (*args, **kwargs)
 
@@ -99,7 +107,10 @@ def install_translation (propg, localedir, languages, *args, **kwargs):
     re = gettext.translation (propg, localedir, languages, *args, **kwargs)
 
     # Install the new gettext object
-    re.install (unicode=True)
+    if PY3:
+        re.install ()
+    else:
+        re.install (unicode=True)
 
     # It worked, store the global
     if languages:

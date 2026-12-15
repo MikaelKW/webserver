@@ -35,6 +35,7 @@ import validations
 import Cherokee
 from util import *
 from configured import *
+from functools import reduce
 
 NOTE_WELCOME_H1 = N_("Welcome to the Redirection Wizard")
 NOTE_WELCOME_P1 = N_("This Wizard creates a new virtual server redirecting every request to another domain host.")
@@ -81,7 +82,7 @@ class Commit:
         config = CONFIG_VSRV % (locals())
 
         # Analyze the source domain
-        wildcard_domain = string.letters + "_-.*?"
+        wildcard_domain = string.ascii_letters + "_-.*?"
         is_wildcard = reduce (lambda x,y: x and y, [c in wildcard_domain for c in host_src])
 
         if is_wildcard:

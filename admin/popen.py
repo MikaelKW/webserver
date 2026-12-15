@@ -22,12 +22,16 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import sys
 import errno
 import fcntl
 import select
 import traceback
+
+from CTK.compat import to_str
 
 POLLING_LAPSE   = 0.2
 READ_CHUNK_SIZE = 2**20
@@ -66,7 +70,7 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
         os.dup2 (stderr_w, 2)
 
         # Close fds
-        for i in xrange(3, MAXFD):
+        for i in range(3, MAXFD):
             try:
                 os.close (i)
             except:
@@ -76,17 +80,17 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
         if cd:
             try:
                 os.chdir (cd)
-            except Except, e:
-                print >> sys.stderr, "Could not change directory to: %s" %(cd)
-                print >> sys.stderr, traceback.format_exc()
+            except Except as e:
+                print("Could not change directory to: %s" %(cd), file=sys.stderr)
+                print(traceback.format_exc(), file=sys.stderr)
 
         # Change user
         if su:
             try:
                 os.setuid (su)
-            except Except, e:
-                print >> sys.stderr, "Could not set user: %s" %(su)
-                print >> sys.stderr, traceback.format_exc()
+            except Except as e:
+                print("Could not set user: %s" %(su), file=sys.stderr)
+                print(traceback.format_exc(), file=sys.stderr)
 
         # Pass control to the executable
         if not env:
@@ -95,8 +99,8 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
             os.execve('/bin/sh', ['sh', '-c', command], env)
 
     # Poll on child's process outputs
-    buf_stderr = ''
-    buf_stdout = ''
+    buf_stderr = b''
+    buf_stdout = b''
 
     set_non_blocking (stdout_r)
     set_non_blocking (stderr_r)
@@ -106,21 +110,21 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
         rlist, wlist, xlist = select.select ([stdout_r, stderr_r], [], [stdout_r, stderr_r], POLLING_LAPSE)
 
         if stderr_r in rlist:
-            data = ''
+            data = b''
             try:
                 data = os.read (stderr_r, READ_CHUNK_SIZE)
-            except OSError, e:
-                if e[0] in (errno.EAGAIN,):
+            except OSError as e:
+                if e.args[0] in (errno.EAGAIN,):
                     raise
             if data:
                 buf_stderr += data
 
         if stdout_r in rlist:
-            data = ''
+            data = b''
             try:
                 data = os.read (stdout_r, READ_CHUNK_SIZE)
-            except OSError, e:
-                if e[0] in (errno.EAGAIN,):
+            except OSError as e:
+                if e.args[0] in (errno.EAGAIN,):
                     raise
             if data:
                 buf_stdout += data
@@ -134,7 +138,7 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
                 elif os.WIFEXITED(sts):
                     returncode = os.WEXITSTATUS(sts)
                 break
-        except OSError, e:
+        except OSError as e:
             returncode = None
             break
 
@@ -149,13 +153,13 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
 
     # Return information
     ret = {'command': command,
-           'stdout':  buf_stdout,
-           'stderr':  buf_stderr,
+           'stdout':  to_str(buf_stdout),
+           'stderr':  to_str(buf_stderr),
            'retcode': returncode}
 
     return ret
 
 if __name__ == "__main__":
-    print popen_sync ("ls")
-    print popen_sync ("lsg")
-    print popen_sync ("""cat <<EOF\nThis\nis\na\ntest\nEOF\n""")
+    print(popen_sync ("ls"))
+    print(popen_sync ("lsg"))
+    print(popen_sync ("""cat <<EOF\nThis\nis\na\ntest\nEOF\n"""))

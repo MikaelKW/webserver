@@ -290,7 +290,7 @@ def is_concrete5_dir (path):
     try:
         validations.is_local_file_exists (module_inc)
     except:
-        raise ValueError, _(ERROR_NO_SRC)
+        raise ValueError(_(ERROR_NO_SRC))
     return path
 
 VALS = [
@@ -310,10 +310,10 @@ CTK.publish ('^/wizard/vserver/concrete5/3$', LocalSource)
 CTK.publish ('^/wizard/vserver/concrete5/4$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/concrete5$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/concrete5/2$', PHP)
-CTK.publish ('^/wizard/vserver/(\d+)/concrete5/3$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/concrete5/4$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/concrete5$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/concrete5/2$', PHP)
+CTK.publish (r'^/wizard/vserver/(\d+)/concrete5/3$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/concrete5/4$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

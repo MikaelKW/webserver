@@ -40,6 +40,7 @@ TextField.py \
 ToggleButton.py \
 Uploader.py \
 Widget.py \
+compat.py \
 consts.py \
 iPhoneToggle.py \
 pyscgi.py \

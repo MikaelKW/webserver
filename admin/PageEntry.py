@@ -64,11 +64,11 @@ NOTE_CACHING_PROXY_REVALIDATE = N_("Proxy servers must contact the server to rev
 NOTE_FLCACHE_EXPERIMENTAL     = N_("This caching mechanism should still be considered an experimental technology. Use it with caution.")
 
 VALIDATIONS = [
-    ("vserver![\d]+!rule![\d]+!document_root",   validations.is_dev_null_or_local_dir_exists),
-    ("vserver![\d]+!rule![\d]+!allow_from",      validations.is_ip_or_netmask_list),
-    ("vserver![\d]+!rule![\d]+!rate",            validations.is_number_gt_0),
-    ("vserver![\d]+!rule![\d]+!timeout",         validations.is_number_gt_0),
-    ("vserver![\d]+!rule![\d]+!expiration!time", validations.is_time)
+    (r"vserver![\d]+!rule![\d]+!document_root",   validations.is_dev_null_or_local_dir_exists),
+    (r"vserver![\d]+!rule![\d]+!allow_from",      validations.is_ip_or_netmask_list),
+    (r"vserver![\d]+!rule![\d]+!rate",            validations.is_number_gt_0),
+    (r"vserver![\d]+!rule![\d]+!timeout",         validations.is_number_gt_0),
+    (r"vserver![\d]+!rule![\d]+!expiration!time", validations.is_time)
 ]
 
 HELPS = [
@@ -218,7 +218,7 @@ class HeaderOps (CTK.Container):
 
                 CTK.cfg.normalize ('%s!header_op'%(pre))
                 keys = CTK.cfg.keys('%s!header_op'%(pre))
-                keys.sort (lambda x,y: cmp(int(x), int(y)))
+                keys.sort (key=int)
 
                 for n in keys:
                     pre2  = '%s!header_op!%s' %(pre,n)

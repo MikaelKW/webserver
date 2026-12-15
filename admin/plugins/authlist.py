@@ -54,7 +54,7 @@ class Plugin_authlist (Auth.PluginAuth):
             CTK.Container.__init__ (self)
 
             keys = CTK.cfg.keys ('%s!list'%(key))
-            keys.sort(lambda x,y: cmp(int(x), int(y)))
+            keys.sort (key=int)
 
             if keys:
                 self += CTK.RawHTML ("<h3>%s</h3>" % (_('Authentication list')))

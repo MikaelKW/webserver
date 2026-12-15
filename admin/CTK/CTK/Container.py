@@ -22,7 +22,7 @@
 # 02110-1301, USA.
 #
 
-from Widget import Widget
+from .Widget import Widget
 
 class Container (Widget):
     """
@@ -43,6 +43,8 @@ class Container (Widget):
     def __nonzero__ (self):
         # It's an obj, no matter its child.
         return True
+
+    __bool__ = __nonzero__
 
     def __iadd__ (self, widget):
         assert isinstance(widget, Widget)

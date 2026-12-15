@@ -25,6 +25,7 @@
 import os
 import CTK
 
+from CTK.compat import open_text
 from util import run
 
 SSL_CONFIG = """
@@ -56,7 +57,7 @@ def create_selfsigned_cert (dir_path, filename, domain, bits=1024, days=9999):
     # Write the OpenSSL config file
     conf_fp = os.path.join (dir_path, "tmp_ssl.conf")
 
-    f = open (conf_fp, 'w+')
+    f = open_text (conf_fp, 'w+')
     f.write (conf)
     f.close()
 

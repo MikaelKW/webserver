@@ -79,7 +79,7 @@ class Plugin_from (RulePlugin):
     def GUI_mod (self):
         pre = '%s!from'%(self.key)
         tmp = CTK.cfg.keys (pre)
-        tmp.sort(lambda x,y: cmp(int(x), int(y)))
+        tmp.sort (key=int)
 
         if tmp:
             table = CTK.Table({'id': 'rule-table-from'})

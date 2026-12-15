@@ -298,7 +298,7 @@ def is_symfony_dir (path):
         module_inc = os.path.join (path, 'bin/check_configuration.php')
         validations.is_local_file_exists (module_inc)
     except:
-        raise ValueError, _(ERROR_NO_SRC)
+        raise ValueError(_(ERROR_NO_SRC))
 
     return path
 
@@ -321,10 +321,10 @@ CTK.publish ('^/wizard/vserver/symfony/3$', LocalSource)
 CTK.publish ('^/wizard/vserver/symfony/4$', Host)
 
 # Rule
-CTK.publish ('^/wizard/vserver/(\d+)/symfony$',   Welcome)
-CTK.publish ('^/wizard/vserver/(\d+)/symfony/2$', PHP)
-CTK.publish ('^/wizard/vserver/(\d+)/symfony/3$', LocalSource)
-CTK.publish ('^/wizard/vserver/(\d+)/symfony/4$', WebDirectory)
+CTK.publish (r'^/wizard/vserver/(\d+)/symfony$',   Welcome)
+CTK.publish (r'^/wizard/vserver/(\d+)/symfony/2$', PHP)
+CTK.publish (r'^/wizard/vserver/(\d+)/symfony/3$', LocalSource)
+CTK.publish (r'^/wizard/vserver/(\d+)/symfony/4$', WebDirectory)
 
 # Common
 CTK.publish (r'^%s'%(URL_APPLY), Commit, method="POST", validation=VALS)

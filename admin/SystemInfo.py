@@ -28,6 +28,7 @@ import sys
 import struct
 import util
 import subprocess
+from CTK.compat import open_text
 
 LINUX_DISTS_ETC = [('gentoo-release',     'gentoo'),
                    ('fedora-release',     'fedora'),
@@ -64,7 +65,7 @@ def build_info():
     info['machine'] = tmp[4]
 
     # Python version
-    tmp = re.findall('([\w.+]+)\s*\((.+),\s*([\w ]+),\s*([\w :]+)\)\s*\[([^\]]+)\]?', sys.version)[0]
+    tmp = re.findall(r'([\w.+]+)\s*\((.+),\s*([\w ]+),\s*([\w :]+)\)\s*\[([^\]]+)\]?', sys.version)[0]
 
     #  2.4.6 (#1, Oct 15 2009, 11:10:21) \n[GCC 4.2.1 (Apple Inc. build 5646)]
     #  2.6.5 (r265:79063, Apr 16 2010, 13:57:41) \n[GCC 4.4.3]
@@ -92,7 +93,7 @@ def build_info():
 
     # Users and Groups
     if os.access ('/etc/group', os.R_OK):
-        group = open('/etc/group', 'r').read()
+        group = open_text('/etc/group', 'r').read()
         if re.findall (r'^root:', group, re.MULTILINE):
             info['group_root'] = 'root'
         elif re.findall (r'^wheel:', group, re.MULTILINE):
@@ -112,7 +113,7 @@ def _figure_linux_info (info):
 
             # Distinguish RedHat from CentOS
             if dp[1] == 'redhat':
-                release = open (os.path.join ('/etc', dp[0])).read()
+                release = open_text (os.path.join ('/etc', dp[0])).read()
                 info['linux_distro_description'] = release
                 regex = '(.*?) release (.*)'
                 tmp = re.findall(regex, release)
@@ -122,16 +123,16 @@ def _figure_linux_info (info):
 
             # Populate version in case it is Debian based
             elif dp[1] == 'debian':
-                release = open (os.path.join ('/etc', dp[0])).read().replace('\n','')
+                release = open_text (os.path.join ('/etc', dp[0])).read().replace('\n','')
                 info['linux_distro_release'] = release
                 info['linux_distro_description'] = 'Debian %s' %(release)
 
     # Check the LSB release file (do this last so LSB prevails in case of conflict)
     if os.path.exists('/etc/lsb-release'):
-        release = open('/etc/lsb-release','r').read()
+        release = open_text('/etc/lsb-release','r').read()
 
         for key in ('id', 'release', 'description'):
-            regex = 'DISTRIB_%s\=(.*)' %(key.upper())
+            regex = r'DISTRIB_%s\=(.*)' %(key.upper())
             tmp = re.findall(regex, release)
             if tmp:
                 info['linux_distro_%s'%(key)] = tmp[0]

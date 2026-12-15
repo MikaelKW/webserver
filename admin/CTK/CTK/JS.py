@@ -26,9 +26,9 @@
 The CTK.JS module wraps several utility Javascript functions.
 """
 
-from Server import get_server
+from .Server import get_server
 
-def Ajax (url, data='', type='POST', async=True, dataType='json',
+def Ajax (url, data='', type='POST', asynchronous=True, dataType='json',
           success=None, error=None, complete=None):
     if not success:
         success=''
@@ -38,7 +38,7 @@ def Ajax (url, data='', type='POST', async=True, dataType='json',
         if srv.use_sec_submit:
             url += '?key=%s' %(srv.sec_submit)
 
-    async_s = ['false','true'][async]
+    async_s = ['false','true'][asynchronous]
     js = "$.ajax ({type: '%(type)s', url: '%(url)s', async: %(async_s)s" %(locals())
 
     if data:

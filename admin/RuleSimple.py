@@ -68,7 +68,7 @@ class PluginSimple (RulePlugin):
         # Build validation
         if validation_fn:
             validation = [('tmp!%s'%(extension),                            validation_fn),
-                          ('vserver![\d]+!rule![\d]+!match!%s'%(extension), validation_fn)]
+                          (r'vserver![\d]+!rule![\d]+!match!%s'%(extension), validation_fn)]
         else:
             validation = []
 

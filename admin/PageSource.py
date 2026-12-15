@@ -78,7 +78,7 @@ JS_CLONE = """
   }});
 """
 
-JS_PARTICULAR = """
+JS_PARTICULAR = r"""
   var source = window.location.pathname.match (/^\/source\/(\d+)/)[1];
   $.cookie ('%(cookie_name)s', source, { path: '/source' });
   window.location.replace ('%(url_base)s' + window.location.hash);
@@ -156,7 +156,7 @@ def _rules_per_source (source):
     source_usage = _all_sources_per_rule ()
 
     for rule_dict in source_usage:
-        rule_pre, sources = rule_dict.items()[0]
+        rule_pre, sources = list(rule_dict.items())[0]
         if source in sources:
             pre = '%s!handler!balancer!source'%(rule_pre)
             balanced = CTK.cfg.keys (pre)
@@ -173,7 +173,7 @@ def _protected_sources ():
     protect = []
     rules   = _all_sources_per_rule()
     for rule in rules:
-        sources = rule.values()[0]
+        sources = list(rule.values())[0]
         if len(sources) == 1:
             protect.append(sources[0])
     return protect
@@ -304,7 +304,7 @@ class Render_Source:
             workarea += EnvironmentWidget (num)
 
         sources = _all_sources_per_rule ()
-        rules   = [dic.keys()[0] for dic in sources if str(num) in dic.values()[0]]
+        rules   = [list(dic.keys())[0] for dic in sources if str(num) in list(dic.values())[0]]
 
         if rules:
             workarea += self.Source_Usage (rules)
@@ -357,7 +357,7 @@ class Render:
             self += panel
 
             sources = CTK.cfg.keys('source')
-            sources.sort (lambda x,y: cmp (int(x), int(y)))
+            sources.sort (key=int)
 
             self.protected_sources = _protected_sources ()
 
@@ -409,7 +409,7 @@ class Render:
 
                 dialog = CTK.Dialog ({'title': _('Do you really want to remove it?'), 'width': 480})
                 dialog.AddButton (_('Cancel'), "close")
-                dialog.AddButton (_('Remove'), CTK.JS.Ajax (URL_APPLY, async=False,
+                dialog.AddButton (_('Remove'), CTK.JS.Ajax (URL_APPLY, asynchronous=False,
                                                             data    = actions,
                                                             success = dialog.JS_to_close() + \
                                                                       refresh.JS_to_refresh()))
@@ -479,8 +479,8 @@ class Render:
         return page.Render()
 
 CTK.publish ('^%s$'              %(URL_BASE), Render)
-CTK.publish ('^%s/\d+$'          %(URL_BASE), Render_Particular)
-CTK.publish ('^%s/content/[\d]+$'%(URL_BASE), Render_Source)
+CTK.publish (r'^%s/\d+$'          %(URL_BASE), Render_Particular)
+CTK.publish (r'^%s/content/[\d]+$'%(URL_BASE), Render_Source)
 CTK.publish ('^%s/content/empty$'%(URL_BASE), Render_Source)
-CTK.publish ('^%s/content/[\d]+/clone$'%(URL_BASE), commit_clone)
+CTK.publish (r'^%s/content/[\d]+/clone$'%(URL_BASE), commit_clone)
 CTK.publish ('^%s'               %(URL_APPLY), commit, method="POST")
