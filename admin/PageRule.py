@@ -101,6 +101,11 @@ def reorder (arg):
     # Set the new list in place
     del (CTK.cfg['vserver!%s!rule'%(vsrv)])
     CTK.cfg.rename ('tmp!vserver!%s!rule'%(vsrv), 'vserver!%s!rule'%(vsrv))
+
+    # Remove the now empty temporary node. If it stayed, reordering
+    # the virtual servers would find it in place and skip cloning
+    # the virtual server that takes this number.
+    del (CTK.cfg['tmp!vserver!%s'%(vsrv)])
     return CTK.cfg_reply_ajax_ok()
 
 
