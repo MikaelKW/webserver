@@ -1793,21 +1793,22 @@ get_host (cherokee_connection_t *conn,
 static ret_t
 get_encoding (cherokee_connection_t *conn,
               char                  *ptr,
+              cuint_t                ptr_len,
               cherokee_avl_t        *encoders_accepted)
 {
 	ret_t                     ret;
 	char                      tmp;
+	char                      chr_end;
 	char                     *i1;
 	char                     *i2;
 	char                     *end;
 	cherokee_encoder_props_t *props = NULL;
 
-	/* ptr = Header at the "Accept-Encoding" position
+	/* ptr = Value of the "Accept-Encoding" header. Its line may
+	 * end with CRLF or with a bare LF.
 	 */
-	end = strchr (ptr, CHR_CR);
-	if (end == NULL) {
-		return ret_error;
-	}
+	end = ptr + ptr_len;
+	chr_end = *end;
 	*end = '\0'; /* (1) */
 
 	i1 = ptr;
@@ -1863,7 +1864,7 @@ get_encoding (cherokee_connection_t *conn,
 
 	} while (i2 < end);
 
-	*end = CHR_CR; /* (1') */
+	*end = chr_end; /* (1') */
 	return ret_ok;
 }
 
@@ -2651,7 +2652,7 @@ cherokee_connection_create_encoder (cherokee_connection_t *conn,
 	 */
 	ret = cherokee_header_get_known (&conn->header, header_accept_encoding, &ptr, &ptr_len);
 	if (ret == ret_ok) {
-		ret = get_encoding (conn, ptr, encoders_accepted);
+		ret = get_encoding (conn, ptr, ptr_len, encoders_accepted);
 		if (ret < ret_ok) {
 			return ret;
 		}
