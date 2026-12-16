@@ -102,7 +102,7 @@ add_new_child (cherokee_config_node_t *entry, cherokee_buffer_t *key)
 ret_t
 cherokee_config_node_add (cherokee_config_node_t *conf, const char *key, cherokee_buffer_t *val)
 {
-	char                   *sep;
+	const char             *sep;
 	cherokee_config_node_t *child;
 	cherokee_config_node_t *current = conf;
 	const char             *begin   = key;
@@ -165,7 +165,7 @@ cherokee_config_node_add_buf (cherokee_config_node_t *conf, cherokee_buffer_t *k
 ret_t
 cherokee_config_node_get (cherokee_config_node_t *conf, const char *key, cherokee_config_node_t **entry)
 {
-	char                   *sep;
+	const char             *sep;
 	cherokee_config_node_t *child;
 	cherokee_config_node_t *current = conf;
 	const char             *begin   = key;
