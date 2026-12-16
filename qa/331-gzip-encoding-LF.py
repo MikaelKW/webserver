@@ -1,0 +1,45 @@
+from base import *
+from util import *
+
+from io import BytesIO
+from gzip import GzipFile
+
+
+MAGIC  = "Random text follows: " + str_random (10 * 1024)
+
+CONF = """
+vserver!1!rule!3310!match = directory
+vserver!1!rule!3310!match!directory = /gzip_lf
+vserver!1!rule!3310!handler = file
+vserver!1!rule!3310!encoder!gzip = 1
+"""
+
+
+class Test (TestBase):
+    def __init__ (self):
+        TestBase.__init__ (self, __file__)
+        self.name = "GZip encoding, LF line endings"
+
+        # The request and header lines end with a bare LF. The
+        # test framework terminates the header with CRLF.
+        self.request           = "GET /gzip_lf/file.txt HTTP/1.0\n" +\
+                                 "Accept-Encoding: gzip\n" +\
+                                 "X-QA-Next: deflate, identity\n"
+        self.conf              = CONF
+        self.expected_error    = 200
+        self.forbidden_content = "Random text follows"
+
+    def CustomTest (self):
+        body_gz = self.reply[self.reply.find("\r\n\r\n")+4:]
+        try:
+            body = to_str (GzipFile('','r',0,BytesIO(to_bytes(body_gz))).read())
+        except Exception:
+            return -1
+
+        if body != MAGIC:
+            return -1
+        return 0
+
+    def Prepare (self, www):
+        self.Mkdir (www, "gzip_lf")
+        self.WriteFile (www, "gzip_lf/file.txt", 0o444, MAGIC)
