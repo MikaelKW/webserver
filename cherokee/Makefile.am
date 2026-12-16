@@ -89,7 +89,7 @@ endif
 if USE_INTERNAL_PCRE
 internal_pcre_src=$(pcre_src)
 else
-external_pcre_lib=-lpcre
+external_pcre_lib=$(PCRE_LIBS)
 endif
 
 #
