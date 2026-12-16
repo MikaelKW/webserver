@@ -35,10 +35,22 @@
 
 CHEROKEE_BEGIN_DECLS
 
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ > 201710L
+/* C23 makes true and false keywords. Keep the type int-sized, as
+ * it is in the earlier standards. <stdbool.h> provides true and
+ * false for compilers whose C2x mode does not have the keywords yet.
+ */
+# include <stdbool.h>
+typedef enum {
+	cherokee_false = 0,
+	cherokee_true  = 1
+} cherokee_boolean_t;
+#else
 typedef enum {
 	false = 0,
 	true  = 1
 } cherokee_boolean_t;
+#endif
 
 typedef enum {
 	ret_no_sys          = -4,
