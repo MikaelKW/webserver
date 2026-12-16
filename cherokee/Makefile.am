@@ -1162,7 +1162,8 @@ endif
 #
 cryptor_libssl = \
 cryptor_libssl.c \
-cryptor_libssl.h
+cryptor_libssl.h \
+cryptor_libssl_compat.h
 
 cryptor_libssl_dist = \
 cryptor_libssl_dh_512.c \

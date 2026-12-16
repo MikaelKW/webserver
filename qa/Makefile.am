@@ -16,6 +16,7 @@ all-local: $(PYS)
 
 EXTRA_DIST = \
 $(PY_PRE) \
+openssl.cnf \
 base.py \
 util.py \
 help.py \
