@@ -27,12 +27,125 @@
 #include "avl.h"
 #include "util.h"
 
+#if defined(HAVE_PCRE2)
+# define PCRE2_CODE_UNIT_WIDTH 8
+# include <pcre2.h>
+#elif defined(HAVE_PCRE)
+# include <pcre.h>
+#else
+# include "pcre/pcre.h"
+#endif
+
 #define ENTRIES "regex"
 
 struct cherokee_regex_table {
 	cherokee_avl_t      cache;
 	CHEROKEE_RWLOCK_T  (rwlock);
 };
+
+
+static void *
+regex_compile (char *pattern)
+{
+#ifdef HAVE_PCRE2
+	pcre2_code  *re;
+	int          error_code;
+	PCRE2_SIZE   error_offset;
+	PCRE2_UCHAR  error_msg[256];
+
+	re = pcre2_compile ((PCRE2_SPTR) pattern, PCRE2_ZERO_TERMINATED, 0,
+	                    &error_code, &error_offset, NULL);
+	if (re == NULL) {
+		pcre2_get_error_message (error_code, error_msg, sizeof(error_msg));
+		LOG_ERROR (CHEROKEE_ERROR_REGEX_COMPILATION, pattern, (char *) error_msg, (int) error_offset);
+	}
+#else
+	pcre        *re;
+	const char  *error_msg;
+	int          error_offset;
+
+	re = pcre_compile (pattern, 0, &error_msg, &error_offset, NULL);
+	if (re == NULL) {
+		LOG_ERROR (CHEROKEE_ERROR_REGEX_COMPILATION, pattern, error_msg, error_offset);
+	}
+#endif
+
+	return re;
+}
+
+
+static void
+regex_free (void *re)
+{
+#ifdef HAVE_PCRE2
+	pcre2_code_free (re);
+#else
+	pcre_free (re);
+#endif
+}
+
+
+int
+cherokee_regex_exec (void       *re,
+                     const char *subject,
+                     cuint_t     subject_len,
+                     cint_t      ovector[],
+                     cint_t      ovecsize)
+{
+#ifdef HAVE_PCRE2
+	int               rc;
+	int               i;
+	int               pairs;
+	PCRE2_SIZE       *offsets;
+	pcre2_match_data *match_data;
+
+	/* pcre_exec() refuses a NULL subject, even if it is empty
+	 */
+	if (unlikely (subject == NULL)) {
+		return PCRE2_ERROR_NULL;
+	}
+
+	/* pcre_exec() uses the first two thirds of ovector
+	 */
+	pairs = (ovector != NULL) ? (ovecsize / 3) : 0;
+
+	match_data = pcre2_match_data_create ((pairs > 0) ? pairs : 1, NULL);
+	if (unlikely (match_data == NULL)) {
+		return PCRE2_ERROR_NOMEMORY;
+	}
+
+	rc = pcre2_match (re, (PCRE2_SPTR) subject, subject_len, 0, 0, match_data, NULL);
+
+	/* Without room for offsets, pcre_exec() returns 0 on a match
+	 */
+	if ((rc > 0) && (pairs == 0)) {
+		rc = 0;
+	}
+
+	/* Copy the offsets. A return value of 0 means they did not
+	 * all fit: as many as fit are copied, as pcre_exec() does.
+	 */
+	if ((rc >= 0) && (pairs > 0)) {
+		if ((rc > 0) && (rc < pairs)) {
+			pairs = rc;
+		}
+
+		offsets = pcre2_get_ovector_pointer (match_data);
+		for (i = 0; i < pairs * 2; i++) {
+			if (offsets[i] == PCRE2_UNSET) {
+				ovector[i] = -1;
+			} else {
+				ovector[i] = (cint_t) offsets[i];
+			}
+		}
+	}
+
+	pcre2_match_data_free (match_data);
+	return rc;
+#else
+	return pcre_exec (re, NULL, subject, subject_len, 0, 0, ovector, ovecsize);
+#endif
+}
 
 
 ret_t
@@ -57,7 +170,7 @@ cherokee_regex_table_free (cherokee_regex_table_t *table)
 {
 	CHEROKEE_RWLOCK_DESTROY (&table->rwlock);
 
-	cherokee_avl_mrproper (AVL_GENERIC(&table->cache), free);
+	cherokee_avl_mrproper (AVL_GENERIC(&table->cache), regex_free);
 
 	free(table);
 	return ret_ok;
@@ -68,9 +181,7 @@ static ret_t
 _add (cherokee_regex_table_t *table, char *pattern, void **regex)
 {
 	ret_t      ret;
-	const char *error_msg;
-	int         error_offset;
-	void       *tmp           = NULL;
+	void      *tmp = NULL;
 
 	/* It wasn't in the cache. Lets go to compile the pattern..
 	 * First of all, we have to check again the table because another
@@ -87,9 +198,8 @@ _add (cherokee_regex_table_t *table, char *pattern, void **regex)
 		return ret_ok;
 	}
 
-	tmp = pcre_compile (pattern, 0, &error_msg, &error_offset, NULL);
+	tmp = regex_compile (pattern);
 	if (tmp == NULL) {
-		LOG_ERROR (CHEROKEE_ERROR_REGEX_COMPILATION, pattern, error_msg, error_offset);
 		CHEROKEE_RWLOCK_UNLOCK (&table->rwlock);
 		return ret_error;
 	}
@@ -142,7 +252,7 @@ configure_rewrite_entry (cherokee_list_t        *list,
 	cherokee_regex_entry_t *n;
 	cherokee_buffer_t      *substring;
 	cherokee_boolean_t      hidden     = true;
-	pcre                   *re         = NULL;
+	void                   *re         = NULL;
 	cherokee_buffer_t      *regex      = NULL;
 
 	TRACE(ENTRIES, "Converting rewrite rule '%s'\n", conf->key.buf);
@@ -225,9 +335,10 @@ cherokee_regex_substitute (cherokee_buffer_t *regex_str,
                            cint_t             stringcount,
                            char               dollar_char)
 {
-	cint_t              re;
 	char               *s;
 	char                num;
+	cint_t              len;
+	const char         *nul;
 	cherokee_boolean_t  dollar    = false;
 	const char         *substring = NULL;
 
@@ -260,17 +371,27 @@ cherokee_regex_substitute (cherokee_buffer_t *regex_str,
 
 		/* Perform the actually substitution
 		 */
-		substring = NULL;
+		dollar = false;
 
-		re = pcre_get_substring (source->buf, ovector, stringcount, num, &substring);
-		if ((re < 0) || (substring == NULL)) {
-			dollar = false;
+		if ((num >= stringcount) || (ovector[num * 2] < 0)) {
 			continue;
 		}
 
-		cherokee_buffer_add (target, substring, strlen(substring));
-		pcre_free_substring (substring);
-		dollar = false;
+		len = ovector[num * 2 + 1] - ovector[num * 2];
+		if (len <= 0) {
+			continue;
+		}
+
+		substring = source->buf + ovector[num * 2];
+
+		/* Stop at the first NUL byte, as earlier versions did
+		 */
+		nul = memchr (substring, '\0', len);
+		if (nul != NULL) {
+			len = nul - substring;
+		}
+
+		cherokee_buffer_add (target, substring, len);
 	}
 
 	return ret_ok;

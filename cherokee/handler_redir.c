@@ -28,7 +28,6 @@
 #include "connection.h"
 #include "server-protected.h"
 #include "connection-protected.h"
-#include "pcre/pcre.h"
 #include "regex.h"
 #include "util.h"
 
@@ -171,7 +170,7 @@ match_and_substitute (cherokee_handler_redir_t *hdl)
 		/* Case 3: Use the rule-subentry regex
 		 */
 		else {
-			rc = pcre_exec (list->re, NULL, subject, subject_len, 0, 0, ovector, OVECTOR_LEN);
+			rc = cherokee_regex_exec (list->re, subject, subject_len, ovector, OVECTOR_LEN);
 			if (rc == 0) {
 				LOG_ERROR_S (CHEROKEE_ERROR_HANDLER_REGEX_GROUPS);
 			}
