@@ -367,6 +367,7 @@ run-tests.py \
 357-Proxy-Chunked.py \
 358-Chunked-Bad-Framing.py \
 359-TLS-Groups-SecurityLevel.py \
+367-gzip-encoding-LF.py \
 http_backend.py \
 tls_backend.py \
 tls_helpers.py \
