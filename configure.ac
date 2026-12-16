@@ -1339,7 +1339,7 @@ dnl
 wants_admin="yes"
 have_python="yes"
 
-AC_ARG_WITH([python], AS_HELP_STRING([--with-python=/path/to/python],[Path to Python interpreter (3.6 or later, or 2.7)]),
+AC_ARG_WITH([python], AS_HELP_STRING([--with-python=/path/to/python],[Path to Python interpreter (3.6 or later, or 2.7). --without-python builds a release tarball without cherokee-admin]),
 		  PYTHON="$withval",
 [
    AC_CACHE_VAL([ac_cv_path_PYTHON],
@@ -1354,7 +1354,25 @@ AC_ARG_WITH([python], AS_HELP_STRING([--with-python=/path/to/python],[Path to Py
 ]
 )
 
-if test "x$PYTHON" != "x"; then
+if test "x$PYTHON" = "xno"; then
+   dnl --without-python: no cherokee-admin. The files the build
+   dnl generates with Python must already exist, as in a release tarball.
+   have_python="no"
+   wants_admin="no"
+   AC_MSG_CHECKING([for files generated with Python])
+   if test -f "$srcdir/cherokee/errors.h" &&
+      test -f "$srcdir/cherokee/errors_defs.h" &&
+      test -f "$srcdir/doc/index.html"; then
+	AC_MSG_RESULT([yes])
+   else
+	AC_MSG_RESULT([no])
+	AC_MSG_ERROR([
+*** --without-python needs cherokee/errors.h, cherokee/errors_defs.h and
+*** the HTML documentation, which are generated with Python. Release
+*** tarballs include them. To build from a git checkout, install Python
+*** 3.6 or later, or Python 2.7.])
+   fi
+elif test "x$PYTHON" != "x"; then
    AC_MSG_CHECKING([for Python 3.6+ or 2.7 interpreter])
    v=`$PYTHON -c 'import sys; print (sys.version_info >= (3, 6) or sys.version_info[[:2]] == (2, 7))'`
    if test "x$v" != "xTrue"; then
@@ -1373,7 +1391,8 @@ else
     wants_admin="no"
     AC_MSG_ERROR([
 *** Python must be installed on your system but python interpreter couldn't
-*** be found in path. Please check that python is in path, or install it.])
+*** be found in path. Please check that python is in path, or install it.
+*** To build a release tarball without cherokee-admin, use --without-python.])
 fi
 
 dnl
