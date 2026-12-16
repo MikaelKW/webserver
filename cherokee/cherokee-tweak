@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 
 # -*- coding: utf-8; mode: python -*-
 #
@@ -24,10 +24,21 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import os
 import re
 import sys
-import urllib2
+
+try:
+    from urllib2 import Request, urlopen, build_opener, install_opener, \
+         HTTPHandler, HTTPPasswordMgrWithDefaultRealm, HTTPDigestAuthHandler, \
+         HTTPBasicAuthHandler, HTTPError
+except ImportError:
+    from urllib.request import Request, urlopen, build_opener, install_opener, \
+         HTTPHandler, HTTPPasswordMgrWithDefaultRealm, HTTPDigestAuthHandler, \
+         HTTPBasicAuthHandler
+    from urllib.error import HTTPError
 
 APP_NAME = "Cherokee Tweak"
 
@@ -82,17 +93,17 @@ def parse_args():
     global log, trace, ksource, cconnection
 
     if '-h' in sys.argv or '--help' in sys.argv:
-        print USAGE
+        print (USAGE)
         raise SystemExit
 
     if '-v' in sys.argv or '--version' in sys.argv:
-        print APP_NAME
-        print APP_COPY_NOTICE
+        print (APP_NAME)
+        print (APP_COPY_NOTICE)
         raise SystemExit
 
     # Check length
     if len(sys.argv) < 3:
-        print USAGE
+        print (USAGE)
         raise SystemExit
 
     # Parse parameters
@@ -120,7 +131,7 @@ def parse_args():
 
         else:
             if arg.startswith('-'):
-                print USAGE
+                print (USAGE)
                 raise SystemExit
             break
 
@@ -167,39 +178,45 @@ def parse_args():
 
 
 def usage ():
-    print USAGE
+    print (USAGE)
     raise SystemExit
 
 
 def http_request (url_py, post_info=None, method=None):
     # Authtentication
     if user or password:
-        passman = urllib2.HTTPPasswordMgrWithDefaultRealm()
+        passman = HTTPPasswordMgrWithDefaultRealm()
         passman.add_password (None, url, user, password)
 
-        authhandler_digest = urllib2.HTTPDigestAuthHandler (passman)
-        authhandler_basic  = urllib2.HTTPBasicAuthHandler  (passman)
+        authhandler_digest = HTTPDigestAuthHandler (passman)
+        authhandler_basic  = HTTPBasicAuthHandler  (passman)
 
-        opener = urllib2.build_opener (authhandler_digest, authhandler_basic)
-        urllib2.install_opener (opener)
+        opener = build_opener (authhandler_digest, authhandler_basic)
+        install_opener (opener)
     else:
-        opener = urllib2.build_opener (urllib2.HTTPHandler)
+        opener = build_opener (HTTPHandler)
 
     # Request
-    request = urllib2.Request (url_py, post_info)
+    if post_info is not None and not isinstance (post_info, bytes):
+        post_info = post_info.encode ('utf-8')
+
+    request = Request (url_py, post_info)
     if method:
         request.get_method = lambda: method
 
     # Perform
     try:
-        conn = urllib2.urlopen (request)
-    except urllib2.HTTPError, e:
+        conn = urlopen (request)
+    except HTTPError as e:
         if e.code == 401:
-            print >> sys.stderr, "Error in Authentication"
+            print ("Error in Authentication", file=sys.stderr)
             raise SystemExit
         raise
 
-    return conn.read()
+    data = conn.read()
+    if not isinstance (data, str):
+        data = data.decode ('utf-8', 'surrogateescape')
+    return data
 
 
 def request (commands):
@@ -209,9 +226,9 @@ def request (commands):
 
     try:
         return http_request (url_py, post_info)
-    except urllib2.HTTPError, e:
+    except HTTPError as e:
         if e.code == 404:
-            print >> sys.stderr, "Invalid URL"
+            print ("Invalid URL", file=sys.stderr)
             sys.exit(1)
         raise
 
@@ -220,9 +237,9 @@ def eval_safe (txt):
     try:
         return eval(txt)
     except:
-        print "Failed to evaluate: ========"
-        print txt
-        print "============================"
+        print ("Failed to evaluate: ========")
+        print (txt)
+        print ("============================")
         raise
 
 #
@@ -238,18 +255,18 @@ def print_sources():
     # Print
     for source in sources:
         type_ = source.get('type')
-        print "\tID:            %s" %(source.get('id'))
-        print "\tType:          %s" %(type_)
-        print "\tBind:          %s" %(source.get('bind') or '')
+        print ("\tID:            %s" %(source.get('id')))
+        print ("\tType:          %s" %(type_))
+        print ("\tBind:          %s" %(source.get('bind') or ''))
         if type_ == 'interpreter':
-            print "\tPID:           %d" %(source.get('PID') or -1)
-            print "\tTimeout:       %d" %(source.get('timeout') or -1)
-            print "\tDebug:         %s" %(('No','Yes')[int(source.get('debug'))])
-            print "\tInterpreter:   %s" %(source.get('interpreter') or '')
+            print ("\tPID:           %d" %(source.get('PID') or -1))
+            print ("\tTimeout:       %d" %(source.get('timeout') or -1))
+            print ("\tDebug:         %s" %(('No','Yes')[int(source.get('debug'))]))
+            print ("\tInterpreter:   %s" %(source.get('interpreter') or ''))
 
         if sources.index(source) < len(sources)-1:
-            print "\t---------------------"
-    print
+            print ("\t---------------------")
+    print()
 
 def kill_source():
     # Query
@@ -257,8 +274,8 @@ def kill_source():
     responses = eval_safe(responses_str)
 
     # Report
-    print "Source %s: %s" %(ksource, responses[0]['source'])
-    print
+    print ("Source %s: %s" %(ksource, responses[0]['source']))
+    print()
 
 
 #
@@ -271,8 +288,8 @@ def close_connection():
     responses = eval_safe(responses_str)
 
     # Report
-    print "Close connection %s: %s" %(cconnection, responses[0]['close'])
-    print
+    print ("Close connection %s: %s" %(cconnection, responses[0]['close']))
+    print()
 
 #
 # Info
@@ -291,46 +308,46 @@ def print_info():
     conns   = info[3]
 
     # General
-    print "General:"
-    print "\tThread number: %d" %(threads.get('thread_num'))
-    print
+    print ("General:")
+    print ("\tThread number: %d" %(threads.get('thread_num')))
+    print()
 
     # Traffic
     if traffic.get('tx') != -1 and traffic.get('rx') != -1:
-        print "Traffic:"
-        print "\tTX:            %d" %(traffic.get('tx'))
-        print "\tTX formatted:  %s" %(traffic.get('tx_formatted') or '')
-        print "\tRX:            %d" %(traffic.get('rx'))
-        print "\tRX formatted:  %s" %(traffic.get('rx_formatted') or '')
-        print
+        print ("Traffic:")
+        print ("\tTX:            %d" %(traffic.get('tx')))
+        print ("\tTX formatted:  %s" %(traffic.get('tx_formatted') or ''))
+        print ("\tRX:            %d" %(traffic.get('rx')))
+        print ("\tRX formatted:  %s" %(traffic.get('rx_formatted') or ''))
+        print()
 
     # Incoming Ports
-    print "Ports:"
+    print ("Ports:")
     for port in ports:
-        print "\tID:            %d" %(port.get('id'))
-        print "\tPort:          %d" %(port.get('port'))
-        print "\tTLS:           %s" %(('No','Yes')[int(port.get('tls'))])
-        print "\tBind:          %s" %(port.get('bind') or '')
+        print ("\tID:            %d" %(port.get('id')))
+        print ("\tPort:          %d" %(port.get('port')))
+        print ("\tTLS:           %s" %(('No','Yes')[int(port.get('tls'))]))
+        print ("\tBind:          %s" %(port.get('bind') or ''))
         if ports.index(port) < len(ports)-1:
-            print "\t---------------------"
-    print
+            print ("\t---------------------")
+    print()
 
     # Connection details
-    print "Connections:"
+    print ("Connections:")
     for conn in conns:
-        print "\tID:            %s" %(conn.get('id'))
-        print "\tRequest:       %s" %(conn.get('request',''))
-        print "\tHandler:       %s" %(conn.get('handler'))
-        print "\tPhase:         %s" %(conn.get('phase'))
-        print "\tIncoming IP:   %s" %(conn.get('ip'))
-        print "\tRX:            %s" %(conn.get('rx'))
-        print "\tTX:            %s" %(conn.get('tx'))
-        print "\tTotal size:    %s" %(conn.get('total_size') or '')
-        print "\tPercentage:    %s" %(conn.get('percent') or '')
-        print "\tIcon:          %s" %(conn.get('icon'))
+        print ("\tID:            %s" %(conn.get('id')))
+        print ("\tRequest:       %s" %(conn.get('request','')))
+        print ("\tHandler:       %s" %(conn.get('handler')))
+        print ("\tPhase:         %s" %(conn.get('phase')))
+        print ("\tIncoming IP:   %s" %(conn.get('ip')))
+        print ("\tRX:            %s" %(conn.get('rx')))
+        print ("\tTX:            %s" %(conn.get('tx')))
+        print ("\tTotal size:    %s" %(conn.get('total_size') or ''))
+        print ("\tPercentage:    %s" %(conn.get('percent') or ''))
+        print ("\tIcon:          %s" %(conn.get('icon')))
         if conns.index(conn) < len(conns)-1:
-            print "\t---------------------"
-    print
+            print ("\t---------------------")
+    print()
 
 
 #
@@ -340,8 +357,8 @@ def print_info():
 def print_trace():
     trace_str = request (['get server.trace'])
     traces = eval_safe(trace_str)
-    print "Trace: %s" %(traces[0].get('trace') or 'Disabled')
-    print
+    print ("Trace: %s" %(traces[0].get('trace') or 'Disabled'))
+    print()
 
 def set_trace():
     global trace
@@ -349,8 +366,8 @@ def set_trace():
         trace = ""
     trace_str = request (['set server.trace %s'%(trace)])
     traces = eval_safe(trace_str)
-    print "Trace set: %s" %(('Failed', 'Succeed')[int(traces[0].get('set'))])
-    print
+    print ("Trace set: %s" %(('Failed', 'Succeed')[int(traces[0].get('set'))]))
+    print()
 
 
 #
@@ -366,7 +383,7 @@ def do_logrotate():
 
     similar = filter (lambda x: x.startswith(basename), os.listdir(dirname))
     for filename in similar:
-        tmp = re.findall ('%s\.(\d)+'%(basename), filename)
+        tmp = re.findall (r'%s\.(\d)+'%(basename), filename)
         if tmp:
             num = max (int(tmp[0]), num)
 
@@ -381,17 +398,17 @@ def do_logrotate():
     new_logpath = os.path.join (dirname, new_logname)
 
     # Enable Backup-mode
-    print "Enabling Back-up mode.."
+    print ("Enabling Back-up mode..")
     backup_str = request (['set server.backup_mode on'])
     backup = eval_safe(backup_str)
     assert backup[0]['backup_mode'], "Couldn't set backup mode"
 
     # Rotate the log
-    print "Moving %s to %s" %(log, new_logpath)
+    print ("Moving %s to %s" %(log, new_logpath))
     os.rename (log, new_logpath)
 
     # Enable Backup-mode
-    print "Disabling Back-up mode.."
+    print ("Disabling Back-up mode..")
     backup_str = request (['set server.backup_mode off'])
     backup = eval_safe(backup_str)
     assert not backup[0]['backup_mode'], "Couldn't unset backup mode"
@@ -404,9 +421,9 @@ def do_logrotate():
 def do_purge():
     try:
         response_py = http_request (url, method="PURGE")
-    except urllib2.HTTPError, e:
+    except HTTPError as e:
         if e.code == 404:
-            print >> sys.stderr, "Object not found in the cache"
+            print ("Object not found in the cache", file=sys.stderr)
             sys.exit(1)
         raise
 
@@ -416,7 +433,7 @@ def do_purge():
 
 def do_restart():
     response_py = request (['restart'])
-    print
+    print()
 
 
 def main():
@@ -434,13 +451,13 @@ def main():
         if ksource:
             kill_source()
         else:
-            print "ERROR: Missing source ID parameter"
+            print ("ERROR: Missing source ID parameter")
 
     elif command == 'close-connection':
         if cconnection:
             close_connection()
         else:
-            print "ERROR: Missing connection ID parameter"
+            print ("ERROR: Missing connection ID parameter")
 
     elif command == 'trace':
         if trace:
@@ -451,10 +468,10 @@ def main():
         if log:
             do_logrotate()
         else:
-            print "ERROR: Missing LOG parameter"
+            print ("ERROR: Missing LOG parameter")
     else:
-        print "ERROR: Command not found: %s\n" %(command)
-        print USAGE
+        print ("ERROR: Command not found: %s\n" %(command))
+        print (USAGE)
         raise SystemExit
 
 

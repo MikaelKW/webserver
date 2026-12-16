@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 
 # -*- coding: utf-8; mode: python -*-
 #
@@ -24,6 +24,8 @@
 # 02110-1301, USA.
 #
 
+from __future__ import print_function
+
 import re
 import os
 import sys
@@ -32,9 +34,14 @@ import glob
 import fcntl
 import select
 import signal
-import urllib2
 import threading
 import subprocess
+
+try:
+    from urllib2 import urlopen, URLError
+except ImportError:
+    from urllib.request import urlopen
+    from urllib.error import URLError
 
 
 # Constants
@@ -60,6 +67,13 @@ def set_non_blocking (fd):
     fcntl.fcntl (fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
 
 
+def to_str (data):
+    # Output of cherokee-admin: bytes on Python 3
+    if isinstance (data, str):
+        return data
+    return data.decode ('utf-8', 'replace')
+
+
 def report_error (description, title="ERROR"):
     # MacOS X
     osascript_bin = bin_in_path ("osascript")
@@ -69,7 +83,7 @@ def report_error (description, title="ERROR"):
         os.system (command)
 
     # Text mode
-    print '[%(title)s] - %(description)s'%(locals())
+    print ('[%(title)s] - %(description)s'%(locals()))
 
 
 def find_sudo_askpass():
@@ -230,23 +244,25 @@ class Admin_Runner (threading.Thread):
            r,w,e = select.select([stdout_fd, stderr_fd], [], [stdout_fd, stderr_fd], 1)
 
            if e:
-               print "ERROR: select", e
+               print ("ERROR: select", e)
                break
 
            # Read output
            new_line = False
 
            if stdout_fd in r:
-               data = stdout_f.read(1024)
+               data = os.read (stdout_fd, 1024)
                if not data: break
                os.write (sys.stdout.fileno(), data)
+               data = to_str (data)
                stdout += data
                new_line = '\n' in data
 
            if stderr_fd in r:
-               data = stderr_f.read(1024)
+               data = os.read (stderr_fd, 1024)
                if not data: break
                os.write (sys.stderr.fileno(), data)
+               data = to_str (data)
                stderr += data
                new_line = '\n' in data
 
@@ -284,20 +300,20 @@ class Admin_Runner (threading.Thread):
        exiting = True
        self.event_launched.set()
 
-       print "Cheroke admin exiting..."
+       print ("Cheroke admin exiting...")
 
 
 def http_GET_admin (host=ADMIN_HOST, port=ADMIN_PORT, req='/'):
     URI = "http://%s:%s%s" %(host, port, req)
     try:
-        resp = urllib2.urlopen (URI)
-    except urllib2.URLError, e:
+        resp = urlopen (URI)
+    except URLError as e:
         description = str(e)
         for key in ('61,', '111,', 'connection refused'):
             if key in description.lower():
                 return False
         return description
-    except Exception, e:
+    except Exception as e:
         return str(e)
 
     content = resp.read()
@@ -415,8 +431,8 @@ def figure_cherokee_admin_envs():
 def quit_signal (num, stack):
     global exiting
     exiting = True
-    print
-    print "Cherokee-admin-launcher exiting.."
+    print()
+    print ("Cherokee-admin-launcher exiting..")
 
 def browser_signal (num, stack):
     if (not runner) or exiting:
@@ -440,8 +456,8 @@ def do_launching():
 
     # Desktop preferrence
     ps_lines = [l.lower() for l in os.popen ("ps ax").readlines()]
-    procs_gnome = len (filter (lambda l: "gnome" in l, ps_lines))
-    procs_kde   = len (filter (lambda l: "kde"   in l, ps_lines))
+    procs_gnome = len ([l for l in ps_lines if "gnome" in l])
+    procs_kde   = len ([l for l in ps_lines if "kde"   in l])
 
     if procs_kde > procs_gnome:
         desktop_preferred = 'kde'
@@ -449,12 +465,12 @@ def do_launching():
         desktop_preferred = 'gnome'
 
     # Ensure port is empty
-    print "Checking TCP port %(ADMIN_PORT)s availability.."%(globals()),
+    print ("Checking TCP port %(ADMIN_PORT)s availability.."%(globals()), end=' ')
     response = http_GET_admin()
     if not response:
-        print "OK"
+        print ("OK")
     else:
-        print
+        print()
         report_error ("The 9090 port is already in use.")
         raise SystemExit
 
@@ -467,11 +483,11 @@ def do_launching():
 
     runner.start()
 
-    print "Launching: %s" %(' '.join (command))
+    print ("Launching: %s" %(' '.join (command)))
     event_launched.wait()
 
     # Wait for it to be available
-    print "Connecting..",
+    print ("Connecting..", end=' ')
     wait_timeout = time.time() + ADMIN_LAUNCH_TIMEOUT
 
     while True:
@@ -480,18 +496,18 @@ def do_launching():
 
         response = http_GET_admin()
         if response:
-            print "OK"
+            print ("OK")
             break
         if time.time() < wait_timeout:
             time.sleep(0.3)
         else:
-            print "Timeout"
+            print ("Timeout")
             return
 
     # Launching browser
-    print "Launching browser..",
+    print ("Launching browser..", end=' ')
     launch_browser (runner.url, runner.user, runner.password)
-    print "OK"
+    print ("OK")
 
 def clean_up():
    # Exiting
