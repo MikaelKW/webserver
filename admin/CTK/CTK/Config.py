@@ -25,7 +25,11 @@ from __future__ import print_function
 import copy
 from functools import reduce
 
-from .compat import PY3, cmp, sort_cmp, open_text
+try:
+    from .compat import PY3, cmp, sort_cmp, open_text
+except (ImportError, ValueError):
+    # Imported as a top-level module (admin/upgrade_config.py)
+    from compat import PY3, cmp, sort_cmp, open_text
 
 class ConfigNode (object):
     def __init__ (self):
