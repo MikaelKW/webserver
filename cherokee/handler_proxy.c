@@ -478,9 +478,10 @@ build_request (cherokee_handler_proxy_t *hdl,
 		cherokee_buffer_add_str      (buf, CRLF);
 	}
 
-	/* Headers
+	/* Headers: skip the request line. It may end with a bare LF,
+	 * which the request parser accepts as well.
 	 */
-	str = strchr (conn->incoming_header.buf, CHR_CR);
+	str = strchr (conn->incoming_header.buf, CHR_LF);
 	if (str == NULL)
 		goto error;
 
