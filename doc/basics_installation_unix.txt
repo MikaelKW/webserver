@@ -67,7 +67,8 @@ used parameters are these:
 |`--disable-pam`         |Disable PAM support
 |`--disable-admin`       |Skips cherokee-admin installation
 |`--disable-largefile`   |omit support for large files
-|`--enable-internal-pcre`|Enable internal PCRE
+|`--enable-internal-pcre`|Use the bundled PCRE 7.3 (not recommended)
+|`--disable-pcre2`       |Use PCRE instead of PCRE2
 |`--disable-nls`         |do not use Native Language Support
 |`--enable-beta`         |Enable beta development
 |`--enable-trace`        |Enable the tracing mechanism

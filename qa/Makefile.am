@@ -352,7 +352,8 @@ run-tests.py \
 328-Auth-ErrorRedir.py \
 329-Dirlist-Size.py \
 330-Proxy-LF.py \
-331-gzip-encoding-LF.py
+331-gzip-encoding-LF.py \
+332-Redir-Groups.py
 
 if USE_OPENSSL
 ssl-keys/set-1.pem: ssl-keys/set-1.key openssl.cnf

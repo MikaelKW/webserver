@@ -508,7 +508,7 @@ inspect_header (cherokee_flcache_conn_t *flcache_conn,
 				list_for_each (i, conn->config_entry.flcache_cookies_disregard) {
 					pcre = LIST_ITEM_INFO(i);
 
-					re = pcre_exec (pcre, NULL, begin, end-begin, 0, 0, NULL, 0);
+					re = cherokee_regex_exec (pcre, begin, end-begin, NULL, 0);
 					if (re >= 0) {
 						matched = true;
 						break;
