@@ -941,13 +941,14 @@ AC_DEFINE_UNQUOTED(TMPDIR, "$tmpdir", [Temporal directory])
 
 
 dnl
-dnl Check for pcre library: PCRE2 first, then PCRE
+dnl Check for pcre library: PCRE2 first, then PCRE. The bundled copy of
+dnl PCRE 7.3 is only used when it is asked for.
 dnl
 have_pcre="no"
 PCRE_LIBS=""
 
 AC_ARG_ENABLE(internal_pcre,
-		    AS_HELP_STRING([--enable-internal-pcre],[Enable internal PCRE]),
+		    AS_HELP_STRING([--enable-internal-pcre],[Use the bundled PCRE 7.3 (not recommended)]),
 		    use_internal_pcre="$enableval", use_internal_pcre="no")
 
 AC_ARG_ENABLE(pcre2,
@@ -956,6 +957,7 @@ AC_ARG_ENABLE(pcre2,
 
 if test "x$use_internal_pcre" = "xyes"; then
   have_pcre="built-in"
+  AC_MSG_WARN([Using the bundled PCRE 7.3, which is outdated and has known security problems])
 else
   if test "x$use_pcre2" = "xyes"; then
     AC_CHECK_LIB(pcre2-8, pcre2_compile_8, have_pcre2_lib=yes, have_pcre2_lib=no)
@@ -978,7 +980,9 @@ else
   fi
 
   if test "x$have_pcre" = "xno"; then
-    have_pcre="built-in"
+    AC_MSG_ERROR([PCRE2 or PCRE is required. Install the PCRE2 development files
+(libpcre2-dev or pcre2-devel, for instance). --enable-internal-pcre builds the
+bundled PCRE 7.3 instead, which is not recommended.])
   fi
 fi
 

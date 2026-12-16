@@ -21,10 +21,11 @@ smaller, but we haven't really had the chance to try it out.
 [[sw]]
 Software
 ~~~~~~~~
-Cherokee has no dependencies besides a standard libc. Everything else
-is optional. Obviously anything beyond serving mere static content
-must be available for Cherokee to correctly execute the task. This
-means you will need PHP if you want Cherokee to serve PHP dynamic
+Cherokee has no dependencies besides a standard libc and the PCRE2
+regular expression library. Everything else is optional. Obviously
+anything beyond serving mere static content must be available for
+Cherokee to correctly execute the task. This means you will need PHP
+if you want Cherokee to serve PHP dynamic
 content, the rrdtool package if you intend to collect statistics to
 render usage graphs, MySQL or LDAP development libraries if you want
 built-in support for these as authentication mechanisms for protected
@@ -39,6 +40,10 @@ several tools and libraries.
   programs like an sh shell, make and an ANSI C compiler. We have
   compiled Cherokee in various platforms with different compilers, so
   it shouldn't be a problem.
+
+* PCRE2: Cherokee uses it for regular expressions, so you will need
+  its development files (libpcre2-dev or pcre2-devel, for instance).
+  The older PCRE library can be used instead.
 
 * Python: Cherokee has an administration web interface written in
   Python, so if you intend to use cherokee-admin you will need this.
