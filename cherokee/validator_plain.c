@@ -101,7 +101,7 @@ cherokee_validator_plain_check (cherokee_validator_plain_t *plain,
 {
 	int                re;
 	ret_t              ret;
-	const char        *p;
+	char              *p;
 	const char        *end;
 	cherokee_buffer_t *fpass;
 	cherokee_buffer_t  file  = CHEROKEE_BUF_INIT;

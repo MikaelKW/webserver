@@ -1652,18 +1652,19 @@ cherokee_fd_close (int fd)
 ret_t
 cherokee_get_shell (const char **shell, const char **binary)
 {
-	char *t1, *t2;
+	const char *t1, *t2;
 
 	/* Set the shell path
 	 */
 	*shell = "/bin/sh";
 
-	/* Find the binary
+	/* Find the binary: after the last separator
 	 */
 	t1 = strrchr (*shell, '\\');
 	t2 = strrchr (*shell, '/');
 
-	t1 = cherokee_max_str (t1, t2);
+	if ((t1 == NULL) || ((t2 != NULL) && (t2 > t1)))
+		t1 = t2;
 	if (t1 == NULL) return ret_error;
 
 	*binary = &t1[1];
