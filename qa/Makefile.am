@@ -353,7 +353,11 @@ run-tests.py \
 329-Dirlist-Size.py \
 330-Proxy-LF.py \
 331-gzip-encoding-LF.py \
-332-Redir-Groups.py
+332-Redir-Groups.py \
+333-Logger-Custom-UTC.py \
+334-Logger-Custom-Local.py \
+335-Logger-Combined-UTC.py \
+336-Logger-Combined-Local.py
 
 if USE_OPENSSL
 ssl-keys/set-1.pem: ssl-keys/set-1.key openssl.cnf
