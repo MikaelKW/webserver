@@ -367,6 +367,10 @@ run-tests.py \
 357-Proxy-Chunked.py \
 358-Chunked-Bad-Framing.py \
 359-TLS-Groups-SecurityLevel.py \
+371-Logger-Combined-Local.py \
+370-Logger-Combined-UTC.py \
+369-Logger-Custom-Local.py \
+368-Logger-Custom-UTC.py \
 http_backend.py \
 tls_backend.py \
 tls_helpers.py \
