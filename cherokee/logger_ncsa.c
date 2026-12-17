@@ -92,6 +92,7 @@ static void
 update_now (cherokee_logger_ncsa_t *logger)
 {
 	struct tm *pnow_tm;
+	long       tz      = 0;
 
 	if (logger->now_time == cherokee_bogonow_now) {
 		return;
@@ -106,6 +107,7 @@ update_now (cherokee_logger_ncsa_t *logger)
 		pnow_tm = &cherokee_bogonow_tmgmt;
 	} else {
 		pnow_tm = &cherokee_bogonow_tmloc;
+		tz      = cherokee_bogonow_tzloc;
 	}
 
 	/* Render the string
@@ -119,9 +121,9 @@ update_now (cherokee_logger_ncsa_t *logger)
 	                        pnow_tm->tm_hour,
 	                        pnow_tm->tm_min,
 	                        pnow_tm->tm_sec,
-	                        (cherokee_bogonow_tzloc < 0) ? '-' : '+',
-	                        (int) (abs(cherokee_bogonow_tzloc) / 60),
-	                        (int) (abs(cherokee_bogonow_tzloc) % 60));
+	                        (tz < 0) ? '-' : '+',
+	                        (int) (abs(tz) / 60),
+	                        (int) (abs(tz) % 60));
 
 	cherokee_bogotime_release();
 }
