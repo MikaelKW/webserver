@@ -39,9 +39,46 @@
 PLUGIN_INFO_LOGGER_EASIEST_INIT (custom);
 
 
-/* Global stuff
+/* Render the time of the log entries. It changes at most once a
+ * second. Called with the logger mutex held.
  */
-static cherokee_buffer_t now;
+static void
+update_now (cherokee_logger_custom_t *logger)
+{
+	struct tm *pnow_tm;
+
+	if (logger->now_time == cherokee_bogonow_now) {
+		return;
+	}
+
+	cherokee_bogotime_lock_read();
+	logger->now_time = cherokee_bogonow_now;
+
+	/* Choose between local and universal time
+	 */
+	if (LOGGER(logger)->utc_time) {
+		pnow_tm = &cherokee_bogonow_tmgmt;
+	} else {
+		pnow_tm = &cherokee_bogonow_tmloc;
+	}
+
+	/* Render the string
+	 */
+	cherokee_buffer_clean  (&logger->now);
+	cherokee_buffer_add_va (&logger->now,
+	                        "%02d/%s/%d:%02d:%02d:%02d %c%02d%02d",
+	                        pnow_tm->tm_mday,
+	                        month[pnow_tm->tm_mon],
+	                        1900 + pnow_tm->tm_year,
+	                        pnow_tm->tm_hour,
+	                        pnow_tm->tm_min,
+	                        pnow_tm->tm_sec,
+	                        (cherokee_bogonow_tzloc < 0) ? '-' : '+',
+	                        (int) (abs(cherokee_bogonow_tzloc) / 60),
+	                        (int) (abs(cherokee_bogonow_tzloc) % 60));
+
+	cherokee_bogotime_release();
+}
 
 
 /* The macros
@@ -236,11 +273,13 @@ add_now (cherokee_template_t       *template,
          cherokee_buffer_t         *output,
          void                      *param)
 {
+	cherokee_logger_custom_t *logger = LOG_CUSTOM (TEMPLATE_TOKEN(token)->param);
+
 	UNUSED (template);
-	UNUSED (token);
 	UNUSED (param);
 
-	return cherokee_buffer_add_buffer (output, &now);
+	update_now (logger);
+	return cherokee_buffer_add_buffer (output, &logger->now);
 }
 
 static ret_t
@@ -562,44 +601,12 @@ _init_template (cherokee_logger_custom_t *logger,
 }
 
 
-static void
-bogotime_callback (void *param)
-{
-	struct tm                *pnow_tm;
-	cherokee_logger_custom_t *logger   = LOG_CUSTOM(param);
-
-	/* Choose between local and universal time
-	 */
-	if (LOGGER(logger)->utc_time) {
-		pnow_tm = &cherokee_bogonow_tmgmt;
-	} else {
-		pnow_tm = &cherokee_bogonow_tmloc;
-	}
-
-	/* Render the string
-	 */
-	cherokee_buffer_clean  (&now);
-	cherokee_buffer_add_va (&now,
-	                        "%02d/%s/%d:%02d:%02d:%02d %c%02d%02d",
-	                        pnow_tm->tm_mday,
-	                        month[pnow_tm->tm_mon],
-	                        1900 + pnow_tm->tm_year,
-	                        pnow_tm->tm_hour,
-	                        pnow_tm->tm_min,
-	                        pnow_tm->tm_sec,
-	                        (cherokee_bogonow_tzloc < 0) ? '-' : '+',
-	                        (int) (abs(cherokee_bogonow_tzloc) / 60),
-	                        (int) (abs(cherokee_bogonow_tzloc) % 60));
-}
-
-
 ret_t
 cherokee_logger_custom_new (cherokee_logger_t         **logger,
                             cherokee_virtual_server_t  *vsrv,
                             cherokee_config_node_t     *config)
 {
 	ret_t                   ret;
-	static int              callback_init = 0;
 	cherokee_config_node_t *subconf;
 	CHEROKEE_NEW_STRUCT (n, logger_custom);
 
@@ -613,6 +620,9 @@ cherokee_logger_custom_new (cherokee_logger_t         **logger,
 	LOGGER(n)->flush        = (logger_func_flush_t) cherokee_logger_custom_flush;
 	LOGGER(n)->reopen       = (logger_func_reopen_t) cherokee_logger_custom_reopen;
 	LOGGER(n)->write_access = (logger_func_write_access_t) cherokee_logger_custom_write_access;
+
+	n->now_time = 0;
+	cherokee_buffer_init (&n->now);
 
 	/* Init properties
 	 */
@@ -631,13 +641,6 @@ cherokee_logger_custom_new (cherokee_logger_t         **logger,
 	ret = _init_template (n, &n->template_conn, config, "access_template");
 	if (ret != ret_ok) {
 		goto error;
-	}
-
-	/* Callback init
-	 */
-	if (callback_init == 0) {
-		cherokee_buffer_init (&now);
-		cherokee_bogotime_add_callback (bogotime_callback, n, 1);
 	}
 
 	/* Return the object
@@ -666,7 +669,7 @@ cherokee_logger_custom_init (cherokee_logger_custom_t *logger)
 ret_t
 cherokee_logger_custom_free (cherokee_logger_custom_t *logger)
 {
-	cherokee_buffer_mrproper (&now);
+	cherokee_buffer_mrproper (&logger->now);
 
 	cherokee_template_mrproper (&logger->template_conn);
 	return ret_ok;
