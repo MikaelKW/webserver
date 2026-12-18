@@ -7,7 +7,7 @@ ACLOCAL_AMFLAGS = -I m4
 bin_SCRIPTS = cherokee-config
 
 # M4 macro file for inclusion with autoconf
-m4datadir = "$(datadir)/aclocal"
+m4datadir = $(datadir)/aclocal
 m4data_DATA = cherokee.m4
 
 # Man pag

@@ -18,7 +18,7 @@ cherokee-admin-launcher
 #
 # Data
 #
-cherokeedepsdir = "$(datadir)/cherokee/deps"
+cherokeedepsdir = $(datadir)/cherokee/deps
 cherokeedeps_DATA = \
 common.deps \
 combined.deps \
@@ -1658,7 +1658,7 @@ avl_r.h
 #
 # Cherokee plugins
 #
-plugindir = "$(libdir)/cherokee"
+plugindir = $(libdir)/cherokee
 plugin_LTLIBRARIES = \
 $(dynamic_rule_directory_lib) \
 $(dynamic_rule_extensions_lib) \
