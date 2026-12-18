@@ -7,7 +7,7 @@ ACLOCAL_AMFLAGS = -I m4
 bin_SCRIPTS = cherokee-config
 
 # M4 macro file for inclusion with autoconf
-m4datadir = "$(datadir)/aclocal"
+m4datadir = $(datadir)/aclocal
 m4data_DATA = cherokee.m4
 
 # Man pag
@@ -145,6 +145,10 @@ uninstall-local: uninstall-local-config
 	fi
 	$(RM) -f $(DESTDIR)$(cherokeeadmindir)/cherokee.conf.sample
 	$(RM) -f $(DESTDIR)$(cherokeeadmindir)/performance.conf.sample
+
+# "make uninstall" keeps the configuration file on purpose, so the
+# distcheck uninstall check ignores it.
+distuninstallcheck_listfiles = find . -type f -print | grep -v '/etc/cherokee/cherokee\.conf$$'
 
 test:
 	$(MAKE) -C doc test

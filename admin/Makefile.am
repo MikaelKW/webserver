@@ -19,7 +19,7 @@ if INSTALL_ADMIN
 gen_data = $(PY_PRE:.py.pre=.py)
 endif
 
-generateddir = "$(datadir)/cherokee/admin"
+generateddir = $(datadir)/cherokee/admin
 generated_DATA = $(gen_data)
 
 
@@ -27,7 +27,7 @@ if INSTALL_ADMIN
 admin_scripts = server.py upgrade_config.py
 endif
 
-adminpydir = "$(datadir)/cherokee/admin"
+adminpydir = $(datadir)/cherokee/admin
 adminpy_SCRIPTS = $(admin_scripts)
 
 
@@ -89,7 +89,7 @@ if INSTALL_ADMIN
 template_data =
 endif
 
-adminhelpdir = "$(datadir)/cherokee/admin"
+adminhelpdir = $(datadir)/cherokee/admin
 adminhelp_DATA = $(template_data)
 
 EXTRA_DIST = \
