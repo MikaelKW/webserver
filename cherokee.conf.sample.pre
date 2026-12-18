@@ -28,7 +28,7 @@ vserver!1!directory_index = index.html
 vserver!1!logger = combined
 vserver!1!logger!access!type = file
 vserver!1!logger!access!filename = %localstatedir%/log/cherokee.access
-vserver!1!logger!access!buffsize = 16384
+vserver!1!logger!access!bufsize = 16384
 
 vserver!1!error_writer!type = file
 vserver!1!error_writer!filename = %localstatedir%/log/cherokee.error
