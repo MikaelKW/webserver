@@ -626,6 +626,11 @@ cherokee_logger_custom_new (cherokee_logger_t         **logger,
 	n->now_time = 0;
 	cherokee_buffer_init (&n->now);
 
+	/* The error path frees the template, so it must be
+	 * initialised before the first error can occur.
+	 */
+	cherokee_template_init (&n->template_conn);
+
 	/* Init properties
 	 */
 	ret = cherokee_config_node_get (config, "access", &subconf);
