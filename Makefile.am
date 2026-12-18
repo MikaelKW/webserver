@@ -146,6 +146,10 @@ uninstall-local: uninstall-local-config
 	$(RM) -f $(DESTDIR)$(cherokeeadmindir)/cherokee.conf.sample
 	$(RM) -f $(DESTDIR)$(cherokeeadmindir)/performance.conf.sample
 
+# "make uninstall" keeps the configuration file on purpose, so the
+# distcheck uninstall check ignores it.
+distuninstallcheck_listfiles = find . -type f -print | grep -v '/etc/cherokee/cherokee\.conf$$'
+
 test:
 	$(MAKE) -C doc test
 	$(MAKE) -C admin test
