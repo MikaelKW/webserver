@@ -1993,8 +1993,11 @@ ret_t
 cherokee_server_log_reopen (cherokee_server_t *srv)
 {
 	ret_t            ret;
+	ret_t            ret_all = ret_ok;
 	cherokee_list_t *i;
 
+	/* A log that cannot be reopened must not stop the rest
+	 */
 	list_for_each (i, &srv->vservers) {
 		cherokee_logger_t *logger = VSERVER(i)->logger;
 
@@ -2002,10 +2005,12 @@ cherokee_server_log_reopen (cherokee_server_t *srv)
 			continue;
 
 		ret = cherokee_logger_reopen (logger);
-		if (unlikely (ret != ret_ok)) return ret;
+		if (unlikely (ret != ret_ok)) {
+			ret_all = ret;
+		}
 	}
 
-	return ret_ok;
+	return ret_all;
 }
 
 
