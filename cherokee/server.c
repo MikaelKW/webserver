@@ -2009,14 +2009,25 @@ cherokee_server_log_reopen (cherokee_server_t *srv)
 	/* A log that cannot be reopened must not stop the rest
 	 */
 	list_for_each (i, &srv->vservers) {
-		cherokee_logger_t *logger = VSERVER(i)->logger;
+		cherokee_logger_t        *logger = VSERVER(i)->logger;
+		cherokee_logger_writer_t *errors = VSERVER(i)->error_writer;
 
-		if (logger == NULL)
-			continue;
+		/* Error log
+		 */
+		if (errors != NULL) {
+			ret = cherokee_logger_writer_reopen (errors);
+			if (unlikely (ret != ret_ok)) {
+				ret_all = ret;
+			}
+		}
 
-		ret = cherokee_logger_reopen (logger);
-		if (unlikely (ret != ret_ok)) {
-			ret_all = ret;
+		/* Access log
+		 */
+		if (logger != NULL) {
+			ret = cherokee_logger_reopen (logger);
+			if (unlikely (ret != ret_ok)) {
+				ret_all = ret;
+			}
 		}
 	}
 
