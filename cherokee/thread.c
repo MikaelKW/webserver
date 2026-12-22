@@ -592,20 +592,33 @@ process_polling_connections (cherokee_thread_t *thd)
 			/* Most likely a 'Gateway Timeout'
 			 */
 			if (conn->phase <= phase_add_headers) {
-				/* Push a hardcoded error
-				 */
-				send_hardcoded_error (&conn->socket,
-				                      http_gateway_timeout_string,
-				                      THREAD_TMP_BUF1(thd));
-
-				/* Assign the error code. Even though it wasn't used
-				 * before the handler::free function could check it.
+				/* Assign the error code before the handler is
+				 * freed: the handler::free function could check it.
 				 */
 				conn->error_code = http_gateway_timeout;
 
-				/* Purge the connection
+				/* Stop polling the handler's file descriptor
+				 * before the handler is freed.
 				 */
-				purge_closed_polling_connection (thd, conn);
+				ret = reactive_conn_from_polling (thd, conn);
+				if (unlikely (ret != ret_ok)) {
+					/* Push a hardcoded error
+					 */
+					send_hardcoded_error (&conn->socket,
+					                      http_gateway_timeout_string,
+					                      THREAD_TMP_BUF1(thd));
+
+					purge_closed_polling_connection (thd, conn);
+					continue;
+				}
+
+				/* Let the error handler of the virtual server
+				 * reply. The timeout is renewed so the reply can
+				 * be sent.
+				 */
+				cherokee_buffer_clean (&conn->header_buffer);
+				cherokee_connection_update_timeout (conn);
+				cherokee_connection_setup_error_handler (conn);
 				continue;
 			}
 
