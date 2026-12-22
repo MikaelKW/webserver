@@ -109,6 +109,7 @@ cherokee_server_new  (cherokee_server_t **srv)
 	 */
 	n->wanna_exit        = false;
 	n->wanna_reinit      = false;
+	n->wanna_reopen_logs = false;
 
 	/* Server config
 	 */
@@ -1160,6 +1161,15 @@ cherokee_server_step (cherokee_server_t *srv)
 		ret = cherokee_thread_step_SINGLE_THREAD (srv->main_thread);
 	}
 
+	/* Reopen the logs if SIGUSR2 asked for it. It is not done in
+	 * the signal handler, which could interrupt a thread that is
+	 * holding the lock of a log.
+	 */
+	if (unlikely (srv->wanna_reopen_logs)) {
+		srv->wanna_reopen_logs = false;
+		cherokee_server_log_reopen (srv);
+	}
+
 	/* Programmed tasks
 	 */
 	if (srv->log_flush_next < cherokee_bogonow_now) {
@@ -1993,19 +2003,35 @@ ret_t
 cherokee_server_log_reopen (cherokee_server_t *srv)
 {
 	ret_t            ret;
+	ret_t            ret_all = ret_ok;
 	cherokee_list_t *i;
 
+	/* A log that cannot be reopened must not stop the rest
+	 */
 	list_for_each (i, &srv->vservers) {
-		cherokee_logger_t *logger = VSERVER(i)->logger;
+		cherokee_logger_t        *logger = VSERVER(i)->logger;
+		cherokee_logger_writer_t *errors = VSERVER(i)->error_writer;
 
-		if (logger == NULL)
-			continue;
+		/* Error log
+		 */
+		if (errors != NULL) {
+			ret = cherokee_logger_writer_reopen (errors);
+			if (unlikely (ret != ret_ok)) {
+				ret_all = ret;
+			}
+		}
 
-		ret = cherokee_logger_reopen (logger);
-		if (unlikely (ret != ret_ok)) return ret;
+		/* Access log
+		 */
+		if (logger != NULL) {
+			ret = cherokee_logger_reopen (logger);
+			if (unlikely (ret != ret_ok)) {
+				ret_all = ret;
+			}
+		}
 	}
 
-	return ret_ok;
+	return ret_all;
 }
 
 

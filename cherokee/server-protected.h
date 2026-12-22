@@ -69,6 +69,7 @@ struct cherokee_server {
 	 */
 	cherokee_boolean_t         wanna_exit;
 	cherokee_boolean_t         wanna_reinit;
+	cherokee_boolean_t         wanna_reopen_logs;
 
 	/* Virtual servers
 	 */

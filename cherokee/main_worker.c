@@ -130,7 +130,7 @@ signals_handler (int sig, siginfo_t *si, void *context)
 
 	case SIGUSR2:
 		printf ("Reopening log files..\n");
-		cherokee_server_log_reopen (srv);
+		srv->wanna_reopen_logs = true;
 		break;
 
 	case SIGINT:
