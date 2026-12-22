@@ -1,22 +1,24 @@
+from __future__ import print_function
+
 import os, sys, string
 
 def print_block(info, len):
-    print 'ret = cherokee_buffer_add (buffer, \\\n' + info + ', ' + str(len) + ');'
-    print 'if (ret < ret_ok) return ret;\n'
+    print ('ret = cherokee_buffer_add (buffer, \\\n' + info + ', ' + str(len) + ');')
+    print ('if (ret < ret_ok) return ret;\n')
 
 
-print 'ret = cherokee_buffer_ensure_size (buffer, %d);' % (os.path.getsize(sys.argv[1]))
-print 'if (ret < ret_ok) return ret;\n'
+print ('ret = cherokee_buffer_ensure_size (buffer, %d);' % (os.path.getsize(sys.argv[1])))
+print ('if (ret < ret_ok) return ret;\n')
 
-file = open (sys.argv[1], "r")
+file = open (sys.argv[1], "rb")
 cont = file.read()
 file.close()
 
 s   = ""
 siz = 0
 lin = ""
-for c in cont:
-    tmp = hex(ord(c)).replace("0x", "")
+for c in bytearray(cont):
+    tmp = hex(c).replace("0x", "")
     if (len(tmp) < 2): tmp = "0"+tmp
     lin += "\\x"+ tmp
 
