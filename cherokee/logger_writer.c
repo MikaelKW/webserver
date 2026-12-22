@@ -230,7 +230,7 @@ cherokee_logger_writer_configure (cherokee_logger_writer_t *writer, cherokee_con
 
 
 static ret_t
-launch_logger_process (cherokee_logger_writer_t *writer)
+launch_logger_process (cherokee_logger_writer_t *writer, int *fd_out)
 {
 #ifdef HAVE_FORK
 	int   fd;
@@ -267,7 +267,7 @@ launch_logger_process (cherokee_logger_writer_t *writer)
 
 	default:
 		cherokee_fd_close (to_log_fds[0]);
-		writer->fd = to_log_fds[1];
+		*fd_out = to_log_fds[1];
 	}
 #else
 	return ret_no_sys;
@@ -276,53 +276,59 @@ launch_logger_process (cherokee_logger_writer_t *writer)
 }
 
 
+/* Open the file, pipe or stream of a writer, but do not use it yet:
+ * the new file descriptor is returned in 'fd', -1 if there is none.
+ */
+static ret_t
+logger_writer_open_fd (cherokee_logger_writer_t *writer, int *fd)
+{
+	*fd = -1;
+
+	switch (writer->type) {
+	case cherokee_logger_writer_pipe:
+		return launch_logger_process (writer, fd);
+
+	case cherokee_logger_writer_stderr:
+		*fd = STDERR_FILENO;
+		return ret_ok;
+
+	case cherokee_logger_writer_file:
+		*fd = cherokee_open (writer->filename.buf, O_APPEND | O_WRONLY | O_CREAT | O_LARGEFILE | O_NOFOLLOW, 0640);
+		if (*fd == -1) {
+			LOG_ERROR (CHEROKEE_ERROR_LOGGER_WRITER_APPEND, writer->filename.buf);
+			return ret_error;
+		}
+
+		return cherokee_fd_set_closexec (*fd);
+
+	default:
+		SHOULDNT_HAPPEN;
+		return ret_error;
+	}
+}
+
+
 ret_t
 cherokee_logger_writer_open (cherokee_logger_writer_t *writer)
 {
 	ret_t ret;
+	int   fd;
 
-	switch (writer->type) {
-	case cherokee_logger_writer_syslog:
-		/* Nothing to do, syslog already opened at startup.
-		 */
-		goto out;
-
-	case cherokee_logger_writer_pipe:
-		ret = launch_logger_process (writer);
-		if (ret != ret_ok)
-			goto error;
-
-		goto out;
-
-	case cherokee_logger_writer_stderr:
-		writer->fd = STDERR_FILENO;
-		goto out;
-
-	case cherokee_logger_writer_file:
-		writer->fd = cherokee_open (writer->filename.buf, O_APPEND | O_WRONLY | O_CREAT | O_LARGEFILE | O_NOFOLLOW, 0640);
-		if (writer->fd == -1) {
-			LOG_ERROR (CHEROKEE_ERROR_LOGGER_WRITER_APPEND, writer->filename.buf);
-			ret = ret_error;
-			goto error;
+	/* Nothing to do for syslog, it was opened at startup.
+	 */
+	if (writer->type != cherokee_logger_writer_syslog) {
+		ret = logger_writer_open_fd (writer, &fd);
+		if (fd != -1) {
+			writer->fd = fd;
 		}
 
-		ret = cherokee_fd_set_closexec (writer->fd);
-		if (ret != ret_ok)
-			goto error;
-
-		goto out;
-
-	default:
-		SHOULDNT_HAPPEN;
-		ret = ret_error;
-		goto error;
+		if (ret != ret_ok) {
+			return ret;
+		}
 	}
 
-out:
 	writer->initialized = true;
 	return ret_ok;
-error:
-	return ret;
 }
 
 
@@ -330,34 +336,43 @@ ret_t
 cherokee_logger_writer_reopen (cherokee_logger_writer_t *writer)
 {
 	ret_t ret;
+	int   fd;
+	int   prev_fd;
 
-	CHEROKEE_MUTEX_LOCK (&PRIV(writer)->mutex);
-
-	switch (writer->type) {
-	case cherokee_logger_writer_syslog:
-		goto out;
-
-	case cherokee_logger_writer_file:
-	case cherokee_logger_writer_pipe:
-	case cherokee_logger_writer_stderr:
-		ret = logger_writer_close_file (writer);
-		break;
-
-	default:
-		SHOULDNT_HAPPEN;
-		goto error;
+	if (writer->type == cherokee_logger_writer_syslog) {
+		return ret_ok;
 	}
 
-	ret = cherokee_logger_writer_open (writer);
-	if (ret != ret_ok)
-		goto error;
+	/* Open the new log before closing the current one, and keep
+	 * the current one if it fails. The writer's lock is not held
+	 * yet: the failure is logged, maybe through this writer.
+	 */
+	ret = logger_writer_open_fd (writer, &fd);
+	if ((ret != ret_ok) || (fd == -1)) {
+		if ((fd != -1) && (writer->type != cherokee_logger_writer_stderr)) {
+			cherokee_fd_close (fd);
+		}
+		return ret_error;
+	}
 
-out:
+	/* Switch to the new log
+	 */
+	CHEROKEE_MUTEX_LOCK (&PRIV(writer)->mutex);
+
+	prev_fd             = writer->fd;
+	writer->fd          = fd;
+	writer->initialized = true;
+
 	CHEROKEE_MUTEX_UNLOCK (&PRIV(writer)->mutex);
+
+	if ((prev_fd != -1) &&
+	    (prev_fd != fd) &&
+	    (writer->type != cherokee_logger_writer_stderr))
+	{
+		cherokee_fd_close (prev_fd);
+	}
+
 	return ret_ok;
-error:
-	CHEROKEE_MUTEX_UNLOCK (&PRIV(writer)->mutex);
-	return ret_error;
 }
 
 
