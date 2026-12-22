@@ -109,6 +109,7 @@ cherokee_server_new  (cherokee_server_t **srv)
 	 */
 	n->wanna_exit        = false;
 	n->wanna_reinit      = false;
+	n->wanna_reopen_logs = false;
 
 	/* Server config
 	 */
@@ -1158,6 +1159,15 @@ cherokee_server_step (cherokee_server_t *srv)
 #endif
 	{
 		ret = cherokee_thread_step_SINGLE_THREAD (srv->main_thread);
+	}
+
+	/* Reopen the logs if SIGUSR2 asked for it. It is not done in
+	 * the signal handler, which could interrupt a thread that is
+	 * holding the lock of a log.
+	 */
+	if (unlikely (srv->wanna_reopen_logs)) {
+		srv->wanna_reopen_logs = false;
+		cherokee_server_log_reopen (srv);
 	}
 
 	/* Programmed tasks
