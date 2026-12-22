@@ -153,25 +153,38 @@ def find_sudo_askpass():
 def build_command_as_root (cmd, internal_envs=[]):
     assert type(cmd) == list
 
-    command = internal_envs[:] + cmd[:]
+    command = cmd[:]
     env     = os.environ.copy()
 
-    # If not root
+    # Already root: set the variables in the environment
     uid = os.getuid()
-    if uid != 0:
-        if not os.getenv ('SUDO_ASKPASS'):
-            askpass = find_sudo_askpass()
-            if not askpass:
-                report_error ("Did not find a suitable SUDO_ASKPASS application")
-            else:
-                env['SUDO_ASKPASS'] = askpass
+    if uid == 0:
+        for var in internal_envs:
+            name, value = var.split ('=', 1)
+            env[name] = value
+        return (command, env)
 
-        # Add sudo
-        use_askpass = (env.get('SUDO_ASKPASS') != None)
-        if use_askpass:
-            command = [bin_in_path('sudo'), '-A'] + command
+    # Not root: sudo sets the variables, given as NAME=value arguments
+    sudo_bin = bin_in_path ('sudo')
+    if not sudo_bin:
+        report_error ("Could not find sudo. Run cherokee-admin-launcher as root, or install sudo.")
+        raise SystemExit (1)
+
+    command = internal_envs[:] + command
+
+    if not os.getenv ('SUDO_ASKPASS'):
+        askpass = find_sudo_askpass()
+        if not askpass:
+            report_error ("Did not find a suitable SUDO_ASKPASS application")
         else:
-            command = [bin_in_path('sudo')] + command
+            env['SUDO_ASKPASS'] = askpass
+
+    # Add sudo
+    use_askpass = (env.get('SUDO_ASKPASS') != None)
+    if use_askpass:
+        command = [sudo_bin, '-A'] + command
+    else:
+        command = [sudo_bin] + command
 
     return (command, env)
 
@@ -219,10 +232,16 @@ class Admin_Runner (threading.Thread):
                   self.needs_auth = False
 
    def run (self):
+       global exiting
        try:
            return self._run_guts()
        except KeyboardInterrupt:
            pass
+       finally:
+           # Do not leave the main thread waiting if cherokee-admin
+           # could not be started
+           exiting = True
+           self.event_launched.set()
 
    def _run_guts (self):
        p = subprocess.Popen (self.command,
