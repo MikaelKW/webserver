@@ -419,10 +419,11 @@ class TestCollection (TestBase):
     def __init__ (self, file):
         TestBase.__init__(self, file)
 
-        self.tests    = []
-        self.num      = 0
-        self.disabled = False
-        self.delay    = 0
+        self.tests        = []
+        self.num          = 0
+        self.disabled     = False
+        self.delay        = 0
+        self.current_test = None
 
     def Add (self, test):
         self.num += 1
@@ -485,4 +486,7 @@ class TestCollection (TestBase):
         return r
 
     def __str__ (self):
+        # No sub-test yet: describe the collection itself
+        if self.current_test is None:
+            return TestBase.__str__ (self)
         return str(self.current_test)
