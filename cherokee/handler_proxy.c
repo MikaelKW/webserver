@@ -1891,7 +1891,7 @@ cherokee_handler_proxy_free (cherokee_handler_proxy_t *hdl)
 	/* If the handler reached this point before running its
 	 * 'add_headers' phase, it's most likely because the info
 	 * source is unresponsive, and process_polling_connections()
-	 * [thread.c] is closing the connection.
+	 * [thread.c] is replacing it with the error handler.
 	 */
 	if ((conn->phase <= phase_add_headers) &&
 	    (conn->error_code == http_gateway_timeout))
