@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 
 ##
 ## Cherokee trace colorizer
@@ -60,7 +60,7 @@ def main():
             line = line.replace(w, HIGHLIGHT + w + RESET_COLOR)
 
         # Nothing else to do..
-        print line,
+        sys.stdout.write (line)
 
 if __name__ == '__main__':
     main()

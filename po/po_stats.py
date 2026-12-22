@@ -1,4 +1,4 @@
-#!/usr/bin/env python2
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
 # Cherokee PO stats
@@ -9,13 +9,16 @@
 # Copyright (C) 2001-2014 Alvaro Lopez Ortega
 # This file is distributed under the GPL2 license.
 
+from __future__ import print_function
+
+import io
 import os
 import re
 import sys
 
 # Check parameters
 if len(sys.argv) < 2:
-    print "ERROR: %s admin/*.po" %(sys.argv[0])
+    print ("ERROR: %s admin/*.po" %(sys.argv[0]))
     raise SystemExit
 
 files = sys.argv[1:]
@@ -25,7 +28,7 @@ po_list  = []
 file_max = max([len(x) for x in files])
 
 for file in files:
-    content = open(file, 'r').read()
+    content = io.open(file, 'r', encoding='utf-8', newline='').read()
     pad = ' ' * (file_max - len(file))
 
     unfinished = len (re.findall(r'msgstr ""\n\n', content, re.M))
@@ -41,8 +44,8 @@ for file in files:
                      'total':       total})
 
 # Print the results
-po_list.sort (lambda x,y: cmp(x['percent_fin'], y['percent_fin']))
+po_list.sort (key=lambda x: x['percent_fin'])
 po_list.reverse()
 
 for e in po_list:
-    print "%(file)s\t%(percent_fin) 3d%%\t%(finished)d/%(total)d" %(e)
+    print ("%(file)s\t%(percent_fin) 3d%%\t%(finished)d/%(total)d" %(e))
