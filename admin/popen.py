@@ -76,7 +76,7 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
         if cd:
             try:
                 os.chdir (cd)
-            except Except, e:
+            except Exception, e:
                 print >> sys.stderr, "Could not change directory to: %s" %(cd)
                 print >> sys.stderr, traceback.format_exc()
 
@@ -84,7 +84,7 @@ def popen_sync (command, env=None, stdout=True, stderr=True, retcode=True, cd=No
         if su:
             try:
                 os.setuid (su)
-            except Except, e:
+            except Exception, e:
                 print >> sys.stderr, "Could not set user: %s" %(su)
                 print >> sys.stderr, traceback.format_exc()
 

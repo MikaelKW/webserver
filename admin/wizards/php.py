@@ -25,6 +25,7 @@
 
 import re
 import os
+import pwd
 import CTK
 import Wizard
 import validations
@@ -245,7 +246,7 @@ def figure_php_user (pre_vsrv):
     interpreter  = CTK.cfg.get_val ('%s!interpreter' %(php_info['source']), '')
 
     if 'fpm' in interpreter:
-        fpm_conf  = _figure_fpm_settings()
+        fpm_conf  = __figure_fpm_settings()
         php_user  = fpm_conf.get('user',  server_user)
         php_group = fpm_conf.get('group', server_group)
     else:
