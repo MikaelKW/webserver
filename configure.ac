@@ -1478,6 +1478,21 @@ if test "x$have_ffmpeg" != "xyes"; then
 	modules=`echo $modules | sed s/streaming//`
 fi
 
+# These modules use code from another module. When one of them is
+# built in, build that module in as well, or nothing provides it.
+static_module_deps="cgi:file fcgi:file scgi:file uwsgi:file render_rrd:file secdownload:file common:file common:dirlist error_redir:redir combined:ncsa post_report:post_track"
+
+for dep in $static_module_deps; do
+	mod=`echo $dep | cut -d: -f1`
+	req=`echo $dep | cut -d: -f2`
+
+	if echo $use_static_module | grep -w $mod >/dev/null &&
+	   ! echo $use_static_module | grep -w $req >/dev/null; then
+		AC_MSG_NOTICE([building in module "$req", which "$mod" needs])
+		use_static_module="$use_static_module $req "
+	fi
+done
+
 add_calls=""
 init_calls=""
 headers=""
