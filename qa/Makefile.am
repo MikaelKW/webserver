@@ -358,7 +358,8 @@ run-tests.py \
 334-Logger-Custom-Local.py \
 335-Logger-Combined-UTC.py \
 336-Logger-Combined-Local.py \
-337-Proxy-Timeout-ErrorRedir.py
+337-Proxy-Timeout-ErrorRedir.py \
+338-CGI-Rule-Timeout.py
 
 if USE_OPENSSL
 ssl-keys/set-1.pem: ssl-keys/set-1.key openssl.cnf
