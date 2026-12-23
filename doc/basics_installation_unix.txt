@@ -74,7 +74,7 @@ used parameters are these:
 |`--enable-trace`        |Enable the tracing mechanism
 |`--enable-backtraces`   |Enable backtraces on error
 |`--disable-epoll`       |Disable epoll() support
-|`--enable-static-module=MODULE`| build listed modules as static. Accepts ALL
+|`--enable-static-module=MODULE`| Build the listed modules into the server (comma or space separated), or `all` of them. Modules that a listed module needs are built in as well
 |======================================================================
 
 [[autostart]]
