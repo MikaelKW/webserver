@@ -444,11 +444,11 @@ endif
 # Collector RRD
 #
 if !STATIC_COLLECTOR_RRD
-rrd_common = rrd_tools.h rrd_tools.c
+collector_rrd_tools = rrd_tools.h rrd_tools.c
 endif
 
 collector_rrd = \
-$(rrd_common) \
+$(collector_rrd_tools) \
 collector_rrd.c \
 collector_rrd.h
 
@@ -569,11 +569,11 @@ endif
 # Handler render_rrd
 #
 if !STATIC_HANDLER_RENDER_RRD
-rrd_common = rrd_tools.h rrd_tools.c
+handler_render_rrd_tools = rrd_tools.h rrd_tools.c
 endif
 
 handler_render_rrd = \
-$(rrd_common) \
+$(handler_render_rrd_tools) \
 handler_render_rrd.c \
 handler_render_rrd.h \
 logo.inc
