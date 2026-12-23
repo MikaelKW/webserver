@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Each build runs in a container from .github/ci/Dockerfile, without
+# network access, using .github/ci/build-and-test.sh. To reproduce a job
+# locally, run the same docker commands from the top of the source tree.
+
+jobs:
+  qa:
+    name: QA (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 22.04, Python 3
+            base: ubuntu:22.04
+            python: python3
+          - name: Ubuntu 22.04, Python 2.7
+            base: ubuntu:22.04
+            python: python2
+            configure: --with-python=/usr/bin/python2
+          - name: Ubuntu 24.04
+            base: ubuntu:24.04
+            python: python3
+          - name: Ubuntu 26.04
+            base: ubuntu:26.04
+            python: python3
+          - name: Debian 13
+            base: debian:13
+            python: python3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the test image
+        env:
+          BASE: ${{ matrix.base }}
+          PYTHON: ${{ matrix.python }}
+        run: >
+          docker build --build-arg BASE="$BASE" --build-arg PYTHON="$PYTHON"
+          -t cherokee-ci .github/ci
+
+      - name: Build, install and run the QA suite
+        env:
+          CONFIGURE_FLAGS: ${{ matrix.configure }}
+        run: >
+          docker run --rm --network none --cap-drop ALL
+          --security-opt no-new-privileges
+          -e CONFIGURE_FLAGS -v "$PWD:/src:ro" cherokee-ci
+          sh /src/.github/ci/build-and-test.sh qa
+
+  tarball:
+    name: Release tarball
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the test images
+        run: |
+          docker build --build-arg BASE=ubuntu:26.04 -t cherokee-ci .github/ci
+          docker build --build-arg BASE=ubuntu:26.04 --build-arg PYTHON=none \
+            -t cherokee-ci-nopython .github/ci
+
+      - name: Make the tarball
+        run: |
+          mkdir -m 777 "$RUNNER_TEMP/out"
+          docker run --rm --network none --cap-drop ALL \
+            --security-opt no-new-privileges \
+            -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out" cherokee-ci \
+            sh /src/.github/ci/build-and-test.sh dist
+
+      - name: Build the tarball
+        run: >
+          docker run --rm --network none --cap-drop ALL
+          --security-opt no-new-privileges
+          -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out:ro" cherokee-ci
+          sh /src/.github/ci/build-and-test.sh tarball
+
+      - name: Build the tarball --without-python, on a system without Python
+        run: >
+          docker run --rm --network none --cap-drop ALL
+          --security-opt no-new-privileges
+          -v "$PWD:/src:ro" -v "$RUNNER_TEMP/out:/out:ro" cherokee-ci-nopython
+          sh /src/.github/ci/build-and-test.sh tarball --without-python
