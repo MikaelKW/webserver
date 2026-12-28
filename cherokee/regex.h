@@ -33,7 +33,6 @@
 #include <cherokee/list.h>
 #include <cherokee/buffer.h>
 #include <cherokee/config_node.h>
-#include <pcre/pcre.h>
 
 CHEROKEE_BEGIN_DECLS
 
@@ -56,7 +55,7 @@ ret_t cherokee_regex_table_add  (cherokee_regex_table_t *table, char *pattern);
  */
 typedef struct {
 	cherokee_list_t    listed;
-	pcre              *re;
+	void              *re;
 	char               hidden;
 	cherokee_buffer_t  subs;
 } cherokee_regex_entry_t;
@@ -68,6 +67,16 @@ ret_t cherokee_regex_list_configure (cherokee_list_t        *list,
                                      cherokee_regex_table_t *regexs);
 
 ret_t cherokee_regex_list_mrproper  (cherokee_list_t        *list);
+
+/* Matching: works like pcre_exec() with no options and start offset 0.
+ * Returns the number of matched strings, 0 if ovector was too small,
+ * or a negative value if there was no match.
+ */
+int   cherokee_regex_exec       (void              *re,
+                                 const char        *subject,
+                                 cuint_t            subject_len,
+                                 cint_t             ovector[],
+                                 cint_t             ovecsize);
 
 /* Utilities
  */

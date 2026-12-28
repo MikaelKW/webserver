@@ -69,6 +69,7 @@ used parameters are these:
 |`--enable-admin`        |Require cherokee-admin instead of skipping it when Python 2 is missing
 |`--disable-admin`       |Do not build cherokee-admin
 |`--enable-internal-pcre`|Use the bundled PCRE instead of the system library
+|`--disable-pcre2`       |Use PCRE instead of PCRE2
 |`--with-tmpdir=DIR`     |Default temporary directory
 |`--enable-static-module=MODULE`|Link a module statically (repeatable); `all` builds a self-contained worker
 |`--disable-ipv6`        |Disable IPv6 support

@@ -1016,7 +1016,7 @@ AC_DEFINE_UNQUOTED(TMPDIR, ["$tmpdir_escaped"], [Temporal directory])
 
 
 dnl
-dnl Check for pcre library
+dnl Check for pcre library: PCRE2 first, then PCRE
 dnl
 have_pcre="built-in"
 PCRE_CFLAGS=""
@@ -1026,37 +1026,36 @@ AC_ARG_ENABLE(internal_pcre,
 		    AS_HELP_STRING([--enable-internal-pcre],[Enable internal PCRE]),
 		    use_internal_pcre="$enableval", use_internal_pcre="no")
 
+AC_ARG_ENABLE(pcre2,
+		    AS_HELP_STRING([--disable-pcre2],[Do not use PCRE2, use PCRE]),
+		    use_pcre2="$enableval", use_pcre2="yes")
+
 if test "x$use_internal_pcre" != "xyes"; then
-  AC_MSG_CHECKING([for system PCRE])
-  saved_CPPFLAGS="$CPPFLAGS"
-  saved_LIBS="$LIBS"
   pcre_ok=no
-  AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <pcre.h>]], [[
-      const char *err;
-      int off;
-      void *re = (void *) pcre_compile("a", 0, &err, &off, NULL);
-      (void) re;
-  ]])], [pcre_ok=yes], [])
-  if test "$pcre_ok" != "yes"; then
-    LIBS="$saved_LIBS -lpcre"
-    AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <pcre.h>]], [[
-        const char *err;
-        int off;
-        void *re = (void *) pcre_compile("a", 0, &err, &off, NULL);
-        (void) re;
-    ]])], [pcre_ok=yes], [])
-    if test "$pcre_ok" = "yes"; then
-      PCRE_LIBS="-lpcre"
+  if test "x$use_pcre2" = "xyes"; then
+    AC_CHECK_LIB(pcre2-8, pcre2_compile_8, have_pcre2_lib=yes, have_pcre2_lib=no)
+    AC_CHECK_HEADER(pcre2.h, have_pcre2_include=yes, have_pcre2_include=no, [#define PCRE2_CODE_UNIT_WIDTH 8])
+    if test "$have_pcre2_lib $have_pcre2_include" = "yes yes"; then
+      pcre_ok=yes
+      have_pcre="PCRE2"
+      PCRE_LIBS="-lpcre2-8"
+      AC_DEFINE(HAVE_PCRE2, 1, [Use the PCRE2 library])
     fi
   fi
-  CPPFLAGS="$saved_CPPFLAGS"
-  LIBS="$saved_LIBS"
-  if test "$pcre_ok" = "yes"; then
-    have_pcre="yes"
-    AC_MSG_RESULT([yes])
-  else
-    AC_MSG_RESULT([no])
-    AC_MSG_WARN([System PCRE not found; falling back to bundled PCRE])
+
+  if test "$pcre_ok" != "yes"; then
+    AC_CHECK_LIB(pcre, pcre_compile, have_pcre_lib=yes, have_pcre_lib=no)
+    AC_CHECK_HEADER(pcre.h, have_pcre_include=yes, have_pcre_include=no)
+    if test "$have_pcre_lib $have_pcre_include" = "yes yes"; then
+      pcre_ok=yes
+      have_pcre="PCRE"
+      PCRE_LIBS="-lpcre"
+      AC_DEFINE(HAVE_PCRE, 1, [Use the system PCRE library])
+    fi
+  fi
+
+  if test "$pcre_ok" != "yes"; then
+    AC_MSG_WARN([System PCRE2 or PCRE not found; falling back to bundled PCRE])
   fi
 else
   AC_MSG_NOTICE([Using bundled PCRE (--enable-internal-pcre)])
