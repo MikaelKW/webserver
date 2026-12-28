@@ -368,6 +368,7 @@ run-tests.py \
 358-Chunked-Bad-Framing.py \
 359-TLS-Groups-SecurityLevel.py \
 360-Chunked-Rate-Limit.py \
+361-VServer-Host-Case.py \
 375-Conditional-Requests.py \
 376-Conditional-Requests.py \
 377-Conditional-Requests.py \
