@@ -372,6 +372,7 @@ run-tests.py \
 362-EVHost6.py \
 363-Dirlist-Notice.py \
 364-Auth-ErrorRedir.py \
+365-Dirlist-Size.py \
 375-Conditional-Requests.py \
 376-Conditional-Requests.py \
 377-Conditional-Requests.py \
