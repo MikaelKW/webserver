@@ -374,6 +374,7 @@ run-tests.py \
 364-Auth-ErrorRedir.py \
 365-Dirlist-Size.py \
 366-Proxy-LF.py \
+367-gzip-encoding-LF.py \
 375-Conditional-Requests.py \
 376-Conditional-Requests.py \
 377-Conditional-Requests.py \
