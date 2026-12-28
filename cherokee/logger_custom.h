@@ -37,6 +37,8 @@ typedef struct {
 	cherokee_logger_t         logger;
 	cherokee_template_t       template_conn;
 	cherokee_logger_writer_t *writer_access;
+	time_t                    now_time;
+	cherokee_buffer_t         now;
 } cherokee_logger_custom_t;
 
 #define LOG_CUSTOM(x) ((cherokee_logger_custom_t *)(x))

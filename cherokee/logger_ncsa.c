@@ -51,11 +51,6 @@
  */
 PLUGIN_INFO_LOGGER_EASIEST_INIT (ncsa);
 
-/* Global stuff
- */
-static cherokee_buffer_t now;
-
-
 ret_t
 cherokee_logger_ncsa_new (cherokee_logger_t         **logger,
                           cherokee_virtual_server_t  *vsrv,
@@ -90,11 +85,21 @@ cherokee_logger_ncsa_new (cherokee_logger_t         **logger,
 }
 
 
+/* Render the time of the log entries. It changes at most once a
+ * second. Called with the logger mutex held.
+ */
 static void
-bogotime_callback (void *param)
+update_now (cherokee_logger_ncsa_t *logger)
 {
-	struct tm              *pnow_tm;
-	cherokee_logger_ncsa_t *logger   = LOG_NCSA(param);
+	struct tm *pnow_tm;
+	long       tz      = 0;
+
+	if (logger->now_time == cherokee_bogonow_now) {
+		return;
+	}
+
+	cherokee_bogotime_lock_read();
+	logger->now_time = cherokee_bogonow_now;
 
 	/* Choose between local and universal time
 	 */
@@ -102,12 +107,13 @@ bogotime_callback (void *param)
 		pnow_tm = &cherokee_bogonow_tmgmt;
 	} else {
 		pnow_tm = &cherokee_bogonow_tmloc;
+		tz      = cherokee_bogonow_tzloc;
 	}
 
 	/* Render the string
 	 */
-	cherokee_buffer_clean  (&now);
-	cherokee_buffer_add_va (&now,
+	cherokee_buffer_clean  (&logger->now_dtm);
+	cherokee_buffer_add_va (&logger->now_dtm,
 	                        " [%02d/%s/%d:%02d:%02d:%02d %c%02d%02d] \"",
 	                        pnow_tm->tm_mday,
 	                        month[pnow_tm->tm_mon],
@@ -115,9 +121,11 @@ bogotime_callback (void *param)
 	                        pnow_tm->tm_hour,
 	                        pnow_tm->tm_min,
 	                        pnow_tm->tm_sec,
-	                        (cherokee_bogonow_tzloc < 0) ? '-' : '+',
-	                        (int) (abs(cherokee_bogonow_tzloc) / 60),
-	                        (int) (abs(cherokee_bogonow_tzloc) % 60));
+	                        (tz < 0) ? '-' : '+',
+	                        (int) (abs(tz) / 60),
+	                        (int) (abs(tz) % 60));
+
+	cherokee_bogotime_release();
 }
 
 
@@ -128,7 +136,6 @@ cherokee_logger_ncsa_init_base (cherokee_logger_ncsa_t    *logger,
 {
 	ret_t                   ret;
 	cherokee_config_node_t *subconf;
-	static int              callback_init = 0;
 
 	/* Init the local buffers
 	 */
@@ -138,6 +145,7 @@ cherokee_logger_ncsa_init_base (cherokee_logger_ncsa_t    *logger,
 	cherokee_buffer_ensure_size (&logger->now_dtm,   64);
 	cherokee_buffer_ensure_size (&logger->referer, 1024);
 	cherokee_buffer_ensure_size (&logger->useragent, 512);
+	logger->now_time = 0;
 
 	/* Init the logger writer
 	 */
@@ -150,13 +158,6 @@ cherokee_logger_ncsa_init_base (cherokee_logger_ncsa_t    *logger,
 	ret = cherokee_server_get_log_writer (VSERVER_SRV(vsrv), subconf, &logger->writer_access);
 	if (ret != ret_ok) {
 		return ret_error;
-	}
-
-	/* Callback init
-	 */
-	if (callback_init == 0) {
-		cherokee_buffer_init (&now);
-		cherokee_bogotime_add_callback (bogotime_callback, logger, 1);
 	}
 
 	return ret_ok;
@@ -180,8 +181,6 @@ cherokee_logger_ncsa_init (cherokee_logger_ncsa_t *logger)
 ret_t
 cherokee_logger_ncsa_free (cherokee_logger_ncsa_t *logger)
 {
-	cherokee_buffer_mrproper (&now);
-
 	cherokee_buffer_mrproper (&logger->now_dtm);
 	cherokee_buffer_mrproper (&logger->referer);
 	cherokee_buffer_mrproper (&logger->useragent);
@@ -255,7 +254,8 @@ build_log_string (cherokee_logger_ncsa_t *logger,
 
 	/* " [date time] "
 	 */
-	cherokee_buffer_add_buffer (buf, &now);
+	update_now (logger);
+	cherokee_buffer_add_buffer (buf, &logger->now_dtm);
 	cherokee_buffer_add        (buf, method, method_len);
 	cherokee_buffer_add_char   (buf, ' ');
 
