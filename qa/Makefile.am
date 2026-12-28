@@ -379,6 +379,7 @@ run-tests.py \
 369-Logger-Custom-Local.py \
 370-Logger-Combined-UTC.py \
 371-Logger-Combined-Local.py \
+372-Proxy-Timeout-ErrorRedir.py \
 374-Redir-Groups.py \
 375-Conditional-Requests.py \
 376-Conditional-Requests.py \
