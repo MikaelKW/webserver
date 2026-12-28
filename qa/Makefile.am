@@ -371,6 +371,7 @@ run-tests.py \
 361-VServer-Host-Case.py \
 362-EVHost6.py \
 363-Dirlist-Notice.py \
+364-Auth-ErrorRedir.py \
 375-Conditional-Requests.py \
 376-Conditional-Requests.py \
 377-Conditional-Requests.py \
