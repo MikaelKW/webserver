@@ -277,9 +277,11 @@ config_server (cherokee_server_t *srv)
 	generate_password  (&buf);
 	cherokee_buffer_add_char (&buf, '\n');
 
+#ifdef HAVE_ZLIB
 	if (! debug) {
 		cherokee_buffer_add_str (&buf, RULE_PRE "1!encoder!gzip = 1\n");
 	}
+#endif
 
 	cherokee_buffer_add_str (&buf,
 	                         RULE_PRE "2!match = directory\n"
@@ -354,6 +356,7 @@ config_server (cherokee_server_t *srv)
 	                         RULE_PRE "10!match!final = 0\n"
 	                         RULE_PRE "10!document_root = %s\n", CHEROKEE_DOCDIR);
 
+#ifdef HAVE_ZLIB
 	/* GZip
 	 */
 	if (! debug) {
@@ -363,6 +366,7 @@ config_server (cherokee_server_t *srv)
 		                        RULE_PRE "15!match!final = 0\n"
 		                        RULE_PRE "15!encoder!gzip = 1\n");
 	}
+#endif
 
 	/* RRDtool graphs
 	 */
