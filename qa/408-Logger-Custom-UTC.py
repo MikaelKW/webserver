@@ -2,10 +2,10 @@ import re
 import calendar
 from base import *
 
-# The local time of an access log entry, with its offset
-NUM    = "369"
+# The UTC time of an access log entry, with its offset
+NUM    = "408"
 LOGGER = "custom"
-UTC    = 0
+UTC    = 1
 
 CONF = """
 vserver!%(num)s0!nick = logtime%(num)s

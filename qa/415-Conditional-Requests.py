@@ -1,7 +1,7 @@
 import os
 from base import *
 
-DIR = "conditional_requests_375"
+DIR = "conditional_requests_415"
 MARKER = "conditional request regression\n"
 SIZE = 588454
 MTIME = 0x6ace4e1a

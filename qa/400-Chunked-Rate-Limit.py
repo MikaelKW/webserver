@@ -5,11 +5,11 @@ RATE  = 200
 MAGIC = letters_random (RATE + RATE//2)
 
 CONF = """
-vserver!1!rule!3600!match = directory
-vserver!1!rule!3600!match!directory = /%s
-vserver!1!rule!3600!handler = cgi
-vserver!1!rule!3600!handler!allow_chunked = 1
-vserver!1!rule!3600!rate = %d
+vserver!1!rule!4000!match = directory
+vserver!1!rule!4000!match!directory = /%s
+vserver!1!rule!4000!handler = cgi
+vserver!1!rule!4000!handler!allow_chunked = 1
+vserver!1!rule!4000!rate = %d
 """ % (DIR, RATE)
 
 CGI_CODE = """#!/bin/sh

@@ -1,7 +1,7 @@
 from base import *
 
-DIR   = "365_dirlist_size"
-THEME = "365_dirlist_size_theme"
+DIR   = "405_dirlist_size"
+THEME = "405_dirlist_size_theme"
 
 # File size -> expected (%size%, %size_unit%)
 FILES = [(500,     "500", ""),
@@ -14,12 +14,12 @@ ENTRY  = "<p>%file_name% [%size%|%size_unit%]</p>\n"
 FOOTER = "</body></html>\n"
 
 CONF = """
-vserver!1!rule!3650!match = directory
-vserver!1!rule!3650!match!directory = /%s
-vserver!1!rule!3650!handler = dirlist
-vserver!1!rule!3650!handler!theme = %s
-vserver!1!rule!3650!handler!size = 1
-vserver!1!rule!3650!handler!date = 0
+vserver!1!rule!4050!match = directory
+vserver!1!rule!4050!match!directory = /%s
+vserver!1!rule!4050!handler = dirlist
+vserver!1!rule!4050!handler!theme = %s
+vserver!1!rule!4050!handler!size = 1
+vserver!1!rule!4050!handler!date = 0
 """
 
 
@@ -30,13 +30,13 @@ class Test (TestBase):
 
         self.request          = "GET /%s/ HTTP/1.0\r\n" %(DIR)
         self.expected_error   = 200
-        self.expected_content = ["file365_%d [%s|%s]" %(s, n, u)
+        self.expected_content = ["file405_%d [%s|%s]" %(s, n, u)
                                  for (s, n, u) in FILES]
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
         for (s, n, u) in FILES:
-            self.WriteFile (d, "file365_%d" %(s), 0o444, "x" * s)
+            self.WriteFile (d, "file405_%d" %(s), 0o444, "x" * s)
 
         t = self.Mkdir (www, THEME)
         self.WriteFile (t, "header.html", 0o444, HEADER)

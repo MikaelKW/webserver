@@ -4,10 +4,10 @@ DIR     = "/cgi_rule_timeout"
 TIMEOUT = 2
 
 CONF = """
-vserver!1!rule!3730!match = directory
-vserver!1!rule!3730!match!directory = %(DIR)s
-vserver!1!rule!3730!timeout = %(TIMEOUT)d
-vserver!1!rule!3730!handler = cgi
+vserver!1!rule!4130!match = directory
+vserver!1!rule!4130!match!directory = %(DIR)s
+vserver!1!rule!4130!timeout = %(TIMEOUT)d
+vserver!1!rule!4130!handler = cgi
 """
 
 # The CGI replies only after the rule's timeout has passed

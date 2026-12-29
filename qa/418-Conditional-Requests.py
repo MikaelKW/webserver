@@ -1,18 +1,19 @@
 import os
 from base import *
 
-DIR = "conditional_requests_383"
-CONTENT = "Malformed entity-tag regression.\n"
+DIR = "conditional_requests_418"
+CONTENT = "Multiple entity-tag list regression.\n"
 MTIME = 0x6ace4e1a
+ETAG = '6ace4e1a=%x' % len(CONTENT)
 
 class Test (TestBase):
     def __init__ (self):
         TestBase.__init__ (self, __file__)
-        self.name = "Malformed If-Match fails"
+        self.name = "If-None-Match parses multiple entity-tags"
         self.request = "GET /%(DIR)s/file HTTP/1.1\r\n" % globals() + \
                        "Host: localhost\r\n" + \
-                       "If-Match: W/unterminated\r\n"
-        self.expected_error = 412
+                       "If-None-Match: \"different\", W/\"%(ETAG)s\"\r\n" % globals()
+        self.expected_error = 304
         self.forbidden_content = CONTENT
 
     def Prepare (self, www):

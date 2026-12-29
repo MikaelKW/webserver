@@ -6,17 +6,17 @@ MAGIC  = "Bare LF line endings reach the backend"
 source = get_next_source()
 
 CONF = """
-vserver!1!rule!3661!match = directory
-vserver!1!rule!3661!match!directory = %(BACK)s
-vserver!1!rule!3661!handler = cgi
+vserver!1!rule!4061!match = directory
+vserver!1!rule!4061!match!directory = %(BACK)s
+vserver!1!rule!4061!handler = cgi
 
-vserver!1!rule!3660!match = directory
-vserver!1!rule!3660!match!directory = %(FRONT)s
-vserver!1!rule!3660!handler = proxy
-vserver!1!rule!3660!handler!balancer = round_robin
-vserver!1!rule!3660!handler!balancer!source!1 = %(source)d
-vserver!1!rule!3660!handler!in_rewrite_request!1!regex = ^/(.*)$
-vserver!1!rule!3660!handler!in_rewrite_request!1!substring = %(BACK)s/$1
+vserver!1!rule!4060!match = directory
+vserver!1!rule!4060!match!directory = %(FRONT)s
+vserver!1!rule!4060!handler = proxy
+vserver!1!rule!4060!handler!balancer = round_robin
+vserver!1!rule!4060!handler!balancer!source!1 = %(source)d
+vserver!1!rule!4060!handler!in_rewrite_request!1!regex = ^/(.*)$
+vserver!1!rule!4060!handler!in_rewrite_request!1!substring = %(BACK)s/$1
 
 source!%(source)d!type = host
 source!%(source)d!host = 127.0.0.1:%(PORT)d
