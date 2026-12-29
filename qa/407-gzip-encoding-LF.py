@@ -29,6 +29,9 @@ class Test (TestBase):
         self.expected_error    = 200
         self.forbidden_content = "Random text follows"
 
+    def Precondition (self):
+        return HAVE_ZLIB
+
     def CustomTest (self):
         body_gz = self.reply[self.reply.find(b"\r\n\r\n")+4:]
         try:
