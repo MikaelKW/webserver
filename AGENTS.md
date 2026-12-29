@@ -92,6 +92,62 @@ Key areas inside `cherokee/`:
 - Front-line cache lookup (`avl_flcache.c`) is a single locked AVL walk: `cmp_encoding(..., skip_identity=true)` rejects unencoded nodes while searching for an encoded variant that matches `Accept-Encoding`, and `cherokee_avl_flcache_get()` remembers the first matching identity node as a fallback.  Do not restore the old immediate match for an unencoded node, which could serve the uncompressed cached entry while a compressed variant exists.  The node-to-node encoding ordering used by tree insertion stays unchanged.
 - The kqueue fd-poll backend caches readiness in `fdevents[]`. `_watch()` must discard the previous watch's event bits even when `kevent()` returns 0 (timeout); otherwise polling connections are reactivated on stale readiness and their timeouts are continuously refreshed. `event_fds` tracks the last watch's fds so this clear is O(events), not a full `system_nfiles` memset.
 
+## Streaming handler
+
+- `cherokee/handler_streaming.c` is a media-aware wrapper over the
+  `file` handler; `cherokee/media.c` owns probing, the probe cache and
+  keyframe seek mapping. The design reference is `doc/dev_streaming.txt`.
+- Probe and seek use a custom `pread()` AVIO over the handler's open
+  `fd` with a private position; the probe AVIO must never `lseek()` or
+  `dup()` the serving fd (the handler does `lseek()` once when starting a
+  `?t=` or nonzero Range response). Demuxers are restricted to
+  `mov,matroska,ogg,mp3,flac,wav,aac`, nested protocols are denied,
+  `enable_drefs=0`, and probesize, analyzeduration and stream count are
+  capped. No path string goes to FFmpeg.
+- Streaming sets `fhdl->bypass_iocache`, and the file handler then opens
+  the fd and derives `fhdl->info` from `fstat()` on it before ETag,
+  conditional, Range and header decisions. That keeps the headers,
+  `range_end` and media identity from the same open file description; do
+  not reintroduce a path `stat()`/open mismatch.
+- The probe cache is a mutex-protected LRU of value copies (512 entries,
+  4 MiB) keyed by `(dev, ino, size, mtime seconds)`. Positive and
+  negative results share the cache; `cherokee_media_probe()` returns
+  `ret_ok` with `probed == false` for a cached negative result. FFmpeg
+  calls never run under the cache lock; concurrent cold misses may
+  duplicate one bounded probe.
+- HTTP rules: a valid `Range` header wins over `?t=`; `?t=` uses a
+  strict decimal seconds parser (malformed is 400, past duration or
+  unmappable is 416), `OPTIONS`/304/plain `HEAD` never probe, and
+  `HEAD ?t=` computes headers from the probe without a body. Media
+  responses set `hsupport_no_encoding` and stay identity. Streaming
+  always sets `fhdl->bypass_iocache` and sets `disable_sendfile` when
+  `rate` or `?t=` is active; `rate = 0` without `?t=` keeps the normal
+  file/sendfile path.
+- Range parsing follows RFC 9110 and common server behaviour: the
+  `bytes=` unit match is case-insensitive; an unsupported unit, a
+  malformed specifier, or a multi-range header is ignored (200 full
+  body); empty list elements (e.g. a trailing comma) are ignored so a
+  single remaining range still answers 206; suffix length 0 is a valid
+  but unsatisfiable specifier (416 `Content-Range: bytes */size`); a
+  suffix longer than the file selects the whole representation (206).
+  A 416 is only raised by the handler after the file size is known, so
+  its `Content-Range` complete length is always the representation size;
+  `cherokee_connection_parse_range()` never sets 416 itself.
+- Shaping config: `rate` (boolean), `rate_factor` (1.0-10.0, default
+  1.1), `rate_boost` (0-600 seconds of media, default 5, 0 means no
+  burst), `rate_cap` (0..INT_MAX bits/s, default 0). Invalid values use
+  the appended `CHEROKEE_ERROR_HANDLER_STREAMING_*` IDs and abort
+  configuration. Pacing is a `uint64_t` token bucket with overflow-safe
+  split multiply/divide; when tokens are insufficient the handler sets
+  `conn->limit_blocked_until` and returns `ret_eagain` without sleeping a
+  worker thread, letting the thread limiter retire and re-inject it.
+  `cherokee_thread_inject_active_connection()` and the retirement path
+  refresh the connection timeout so waiting is not treated as idle.
+- The streaming QA suite is tests 360-364 plus `qa/media_helpers.py`.
+  Fixtures need the `ffmpeg`/`ffprobe` CLI and skip cleanly when it or the
+  streaming plugin is missing. Pacing tests use a one-thread private
+  worker, set `wrapper_sensitive = True` and `proxy_suitable = False`.
+
 ## C style and buffer rules
 
 - Follow local C style: tabs with 8-column indentation, declarations near top of block, `ret_t` returns (`ret_ok == 0`; errors negative such as `ret_nomem`, `ret_error`), `unlikely()`/`likely()` for branch hints, early returns on errors, `TRACE(ENTRIES, ...)` for optional tracing, and `SHOULDNT_HAPPEN`/`RET_UNKNOWN` conventions.
@@ -134,3 +190,95 @@ A complete commit message is a hard requirement for every commit, including smal
   identifiers or trigger details in repository history before
   publication is allowed. Add reporter or coordinator credit trailers
   only after the owner approves them.
+
+## Response compression
+
+- Encoder plugins live in `encoder_*.c` and implement `encode()`,
+  optional `sync_flush()` and `flush()` on `cherokee_encoder_t`.
+  `encode()` processes input with no flush and may legitimately emit
+  zero bytes; `sync_flush()` flushes pending compressed data without
+  ending the stream; `flush()` finishes the stream and is called once.
+  `cherokee_encoder_t` now carries `sync_flush` and `sync_pending`
+  (appended in 1.4.0; the soname was bumped, external encoder plugins
+  must be rebuilt).
+- `connection.c:cherokee_connection_step()` sets `sync_pending` when
+  non-empty input is consumed and clears it only after a successful
+  `sync_flush()` or `flush()`.  On handler `ret_eagain` it calls
+  `sync_flush()` once with empty input, sends any bytes through the
+  normal chunked path, and then stops calling it until more input is
+  consumed.  Zero-output encode results are handled by a bounded handler
+  loop; never return `ret_ok` with an empty non-final buffer or build a
+  zero-size chunk frame.  `thread.c` also ignores empty non-final
+  buffers.
+- Codec framing: gzip uses zlib's gzip wrapper (`windowBits = 15 + 16`)
+  with a persistent zero-initialized `gz_header` and `deflateSetHeader()`;
+  deflate deliberately stays raw DEFLATE (`-15`) for wire
+  compatibility.  Encoder cleanup calls `deflateEnd()` exactly once
+  (`initialized`/`ended` flags), including early connection close and
+  init failure.
+- `handler.h` has `hsupport_no_encoding` for handlers that always emit
+  identity (streaming sets it); `create_encoder()` checks it before
+  negotiation.  Range requests (`Range: bytes=`) set
+  `conn_op_cant_encoder` and bypass encoding so `handler_file` keeps
+  `Content-Range`/`Content-Length`.
+- `compression_level` accepts integers 0..9 or an empty/absent value for
+  the encoder's internal default; it is validated in the encoder
+  `_configure()` functions and invalid values fail configuration load.
+  The bundled zlib 1.1.3 copy is gone; gzip/deflate link the system zlib
+  >= 1.2.12 and are omitted with `--without-zlib`.
+- See `doc/dev_compression.txt` for the full pipeline description,
+  `qa/tools/compress_bench.py` for benchmarks and `doc/dev_qa.txt` for
+  the QA preconditions/configuration rules.
+- Accept-Encoding negotiation lives in `accept_encoding.c`: allocation-free,
+  bounded parsing over all `Accept-Encoding` header lines (header.c keeps
+  earlier occurrences in `extras` and exposes `cherokee_header_known_count`/
+  `get_known_at`).  Last explicit duplicate wins, `*` applies only without an
+  explicit entry, only `x-gzip` is an alias, malformed q/tokens fall back to
+  identity.  `get_encoding()` in `connection.c` walks all rule encoders,
+  skips forbid/unset, chooses highest q then `props->priority`
+  (`br > zstd > gzip > deflate`), and otherwise leaves identity: it never
+  returns 406 for an acceptable-encoding failure, matching nginx, Apache
+  and Caddy.  Multiple `Accept-Encoding` field lines are combined for the
+  negotiator, CGI `HTTP_ACCEPT_ENCODING` and header-rule matching via
+  `cherokee_header_copy_known_all()`.
+- `Vary: Accept-Encoding` is centralised in
+  `connection_add_vary_accept_encoding()` (called after handler headers are
+  collected in `connection_build_header()`, before flcache header copy);
+  encoder plugins only emit `Content-Encoding`.  Eligibility: rule has an
+  allowed encoder and response is body 2xx (200-207 except 204/205) or 304;
+  skip 1xx/204/205/3xx/4xx/5xx, `hsupport_no_encoding`,
+  `conn_op_cant_encoder`, Range/206 and no-encoder rules.  Merge existing
+  Vary without duplicates (keep one Accept-Encoding token) and leave
+  `Vary: *` untouched.  HEAD responses carry the same negotiated
+  `Content-Encoding` as GET (no body is sent); 304 responses carry `Vary`
+  but no `Content-Encoding` (RFC 9110 says not to generate extra
+  representation metadata on 304).  205 Reset Content has no body, so it
+  is excluded from encoding and chunked framing.
+- Front-line cache lookup (`avl_flcache.c`) keeps tree ordering
+  `(request, query_string, content_encoding)` and prunes an in-order
+  traversal to the exact `(request, query_string)` group under one read
+  lock, releasing it before I/O; each variant is scored with
+  `cherokee_accept_encoding_quality()` plus coding priority, with the
+  cached identity variant as fallback when no encoded variant is
+  acceptable.  `Vary` is stored in the cached header for both identity
+  and encoded variants.  The cache is volatile (per-worker memory +
+  PID-scoped temp files removed at shutdown), so no format migration is
+  needed; document that assumption if persistence is ever added.
+- Optional encoder plugins: `encoder_brotli.c` (`libbrotlienc` >= 1.0.9,
+  quality 0..11 default 5, lgwin 10..24 default 22, generic mode only,
+  priority 100) and `encoder_zstd.c` (`libzstd` >= 1.4.0, level default
+  3 validated with `ZSTD_minCLevel()`/`ZSTD_maxCLevel()`, priority 90).
+  Configure options are `--with-brotli`/`--with-zstd` auto/yes/no/DIR;
+  auto missing warns and disables, explicit failure errors.  Brotli has
+  no compile-time version macro, so configure requires pkg-config
+  metadata (`libbrotlienc.pc` >= 1.0.9, including under a DIR prefix) to
+  enforce the floor; zlib/zstd use their header version macros.  Both
+  use the encode/sync_flush/flush state machine and destroy their codec
+  context on free/init failure.  Their QA tests gate on
+  `HAVE_BROTLI`/`HAVE_ZSTD` plus decoder availability.
+- `qa/tools/compress_bench.py` measures static HTTP/1.0, HTTP/1.1
+  keep-alive follow-up, chunked CGI keep-alive, identity and concurrent
+  cases with decoded body bytes, wire body bytes, CPU/wall/RSS and
+  first-body latency; it detects dynamic and static encoder modules.
+  `qa/tools/test_runner.py` checks that skipped tests do not contribute
+  their `CONF` to the shared server.
