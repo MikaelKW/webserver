@@ -113,6 +113,34 @@ desynchronized connection or escaped output.
   can be replayed after an upstream failure; bodies promoted to
   non-buffered mode make the retry fail with 502.
 
+* **FastCGI framing and shared CGI base**: `handler_fcgi.c` streams
+  decoded request bodies (no `retransmit`, no
+  `CONTENT_TRANSFER_ENCODING`), emits the empty `FCGI_STDIN` terminator
+  exactly once (only for no body in `build_header()`, otherwise after
+  the final read in `send_post()`), and never sends an unfilled
+  placeholder record when a chunked read is incomplete.  Once a final
+  STDIN batch is queued, backend write polling must keep draining it
+  until `write_buffer` is empty; the completion flag only short-circuits
+  an already-empty buffer.  Parameters
+  reserve header, length prefixes, key and value with
+  `cherokee_buffer_ensure_addlen`, check every buffer return through
+  `env_error`, and reject values larger than `FCGI_MAX_LENGTH`.
+  `SCRIPT_FILENAME` falls back to document root plus request for
+  `check_file = 0` and is skipped when a configured
+  `env!SCRIPT_FILENAME` overrides it.
+  `handler_cgi_base.c` treats a backend `END_REQUEST` as completion
+  only for the expected request id, an 8-byte body and
+  `FCGI_REQUEST_COMPLETE`; EOF without it is an upstream error (502
+  before headers, close after).  The shared response path caps header
+  size, strictly parses status and `Content-Length` (invalid or
+  conflicting values are 502), clears copied backend headers, redirect
+  state and encoding option bits whenever response-header construction
+  fails so error responses stay clean, counts emitted body bytes against
+  the declared length, and clears keep-alive rather than reusing a client
+  connection after any length mismatch.  Every backend write that
+  cannot complete deactivates to polling on the backend fd using the
+  socket's blocking direction.
+
 * **Redirect `Location` escaping** (`connection.c`):
   `build_response_header_location()` writes the `Location:` header from
   `conn->redirect`, percent-encoding every control byte (`c < 0x20` or
@@ -122,6 +150,16 @@ desynchronized connection or escaped output.
   `conn->redirect`; do not add another raw write of that header. The
   proxy's `out_rewrite_request` rewrites an upstream `Location:` header
   line separately.
+
+* **HTML escaping** (`buffer.c`): `cherokee_buffer_add_escape_html()`
+  appends the escaped source (`< > & " ' #`). It returns `ret_error`
+  and appends nothing when the source is unallocated or contains an
+  embedded `\0`; callers must check the result. For untrusted fragments
+  (`handler_error.c` pages, `handler_dirlist.c` names) omit the fragment
+  rather than reflect raw bytes; for generated text (`error_log.c`)
+  fall back to placeholder text. The `strpbrk()` fast path must test the
+  same character set the escape loops rewrite, or a buffer containing
+  only one of the extra characters is copied verbatim.
 
 * **Dirlist output** (`handler_dirlist.c`): `build_public_path()` builds
   the raw public path in a local `CHEROKEE_BUF_INIT` buffer and inserts
@@ -133,6 +171,21 @@ desynchronized connection or escaped output.
   size-based early return, so a header larger than `DEFAULT_READ_SIZE`
   is emitted once and the next call continues with the parent-directory
   phase. Do not advance the phase on a render error.
+
+* **Hidden Downloads** (`handler_secdownload.c`): signed URLs use the
+  `secdownload=<expires>.<hex>` query token, HMAC-SHA512 over
+  `secdownload-v1\nGET\n<expires>\n<full path>`; HEAD shares the GET
+  signature, OPTIONS is answered without a token and other methods get 405.
+  The canonical path is the full URL path when a rule-level
+  `document_root` makes connection setup strip the matched
+  `web_directory` prefix from `conn->request`, prepend `conn->web_directory`
+  again. Missing/duplicate/malformed tokens are 404, MAC mismatches and
+  expiries beyond `max_lifetime` are 403, expired tokens are 410. Keep
+  `max_lifetime` parsing overflow-safe on 32-bit `unsigned long`; empty
+  secret checks are defensive because the config reader rejects empty
+  values. The legacy MD5 path-prefix format and `timeout` key are gone;
+  signed rules must set `flcache = forbid` because front-line cache lookup
+  runs before handlers.
 
 * **EVHost** (`gen_evhost.c`): `_render_document_root()` returns
   `ret_not_found` when `conn->host` is empty, before rendering
@@ -186,6 +239,29 @@ Policy notes that are easy to get wrong:
   them on TLS libraries without the API. Do not add per-vserver
   protocol, TLS 1.3 cipher-suite, group or security-level keys.
   Defaults allow TLS 1.2 and 1.3 only; SSLv2/SSLv3 are always disabled.
+* OpenSSL providers: `server!tls!providers` (colon-separated names,
+  limit `CRYPTOR_PROVIDERS_MAX` = 16, each up to 64 printable
+  non-space bytes; empty names, whitespace, control characters, paths
+  and over-long names are rejected) is parsed in `_configure()`
+  **before** `validate_groups()` and before any `SSL_CTX` exists,
+  because a provider changes which groups and algorithms the probe
+  context can see. Each unique name is loaded once with
+  `OSSL_PROVIDER_load(NULL, name)` and the `OSSL_PROVIDER *` handles are
+  kept NULL-terminated on the cryptor object and unloaded in `_free()`;
+  a provider that fails to load is a fatal configuration error
+  (`CHEROKEE_ERROR_SSL_PROVIDER`), and `CRYPTOR_HAS_PROVIDER` is
+  `CRYPTOR_OPENSSL_3` (LibreSSL has no provider API, so the key is
+  rejected there and on OpenSSL 1.x with
+  `CHEROKEE_ERROR_SSL_PROVIDER_UNSUPPORTED`). There is no module-path
+  key: the system `openssl.cnf`/`OPENSSL_MODULES` decides where modules
+  are found. `_configure()` runs from `_server_configure()` during
+  `cherokee_server_read_config_file()` (`server.c`), before daemonize,
+  before `chroot` and before `setuid`, so a configured provider module
+  must be reachable in the host filesystem at startup (the loaded DSO
+  stays mapped after the chroot); loading an operator-named provider
+  module has the same trust level as loading a plugin, and
+  `cherokee-worker -t` also reaches `_configure()` and loads configured
+  providers during config validation.
 * LibreSSL compatibility: `CRYPTOR_HAS_TLS13` is enabled when the
   LibreSSL build defines `LIBRESSL_HAS_TLS1_3` (LibreSSL 3.4+
   declares and implements `SSL_CTX_set_ciphersuites`);
@@ -323,7 +399,8 @@ Policy notes that are easy to get wrong:
   `ssl_client_certs=accept|require` requires a CA list; `tolerate`
   accepts any certificate and does not.
 * TLS observability: once the handshake succeeds `cryptor_libssl.c`
-  (`fill_tls_info()`) records the protocol, cipher, SNI name,
+  (`fill_tls_info()`) records the protocol, cipher, key-exchange group,
+  SNI name,
   `SSL_session_reused`, the client certificate subject and its
   verification result (`OK`, `NONE` or the OpenSSL error string) in
   `conn->tls`. The fields are cleared when the connection is recycled
@@ -332,10 +409,21 @@ Policy notes that are easy to get wrong:
   tests the recorded protocol, because `socket.is_tls` is reset early in
   `cherokee_connection_shutdown_wr()` and is already `non_TLS` when the
   access log is written. The log tokens (`logger_custom.c`) are
-  `tls_protocol`, `tls_cipher`, `tls_sni`, `tls_session_reused`,
-  `tls_client_verify` and `tls_client_dn`; the same values are exposed
-  through `connection_info` (`tls_*` keys in the admin and server-info
-  JSON, and in `cherokee -i`). Handshake failures are classified
+  `tls_protocol`, `tls_cipher`, `tls_group`, `tls_sni`,
+  `tls_session_reused`, `tls_client_verify` and `tls_client_dn`; the same
+  values are exposed through `connection_info` (`tls_*` keys in the admin
+  and server-info JSON, and in `cherokee -i`; adding `tls_group` appended a
+  member to the installed `cherokee_connection_info_t`, so the libtool
+  version-info (`CHEROKEE_CURRENT`/`AGE` in `configure.ac`) must be bumped
+  with the release that ships it). `tls_group` uses
+  `SSL_get0_group_name()` on OpenSSL 3.2+ (the only API that names groups
+  without an OpenSSL NID, including the hybrid post-quantum groups),
+  falls back to `SSL_get_negotiated_group()` + `OBJ_nid2sn()` on OpenSSL
+  3.0/3.1, and stays empty on older OpenSSL and on LibreSSL (the group is
+  never guessed from the cipher). The classic EC names `prime256v1`,
+  `secp384r1` and `secp521r1` are normalised to `P-256`, `P-384` and
+  `P-521`, the spelling `server!tls!groups` uses; other names pass
+  through verbatim. Handshake failures are classified
   (`classify_handshake_reason()`: protocol, alpn, cipher, certificate,
   eof, other) and logged with the peer address through
   `handshake_log_failure()`, which allows `HANDSHAKE_LOG_BURST` (10)
@@ -449,6 +537,35 @@ Policy notes that are easy to get wrong:
   link:dev_debug.html[Debugging].
 * `SHOULDNT_HAPPEN` and `RET_UNKNOWN` for paths that should be
   unreachable.
+
+[[source_spawning]]
+== Information source spawning
+
+`source!N!interpreter` in `cherokee/source_interpreter.c` is parsed into
+an executable plus argv at configuration load. The lexer accepts single
+quotes, double quotes (escaping only `"` and `\\`) and backslash escapes
+outside quotes; it rejects unquoted shell metacharacters, control
+characters, unclosed quotes and `NAME=value` assignment tokens. There is
+no shell interpreter or fallback mode. Executable resolution respects a
+configured source `chroot` and the effective PATH (`source!N!env!PATH`
+when custom, otherwise inherited PATH or a fixed default), and stores
+the absolute in-jail path used by both spawn paths.
+
+`cherokee_services_client_spawn()` and the services spawn protocol carry
+the executable path plus a length-prefixed argv array, with bounded
+decoding, `SERVICES_MAX_ARGC` (256) and the existing
+`SERVICES_MESSAGE_MAX_SIZE` (4096-byte) datagram limit. Local spawn and
+the services spawner perform the same chdir/chroot, user/group and
+execv/execve sequence. CGI in `handler_cgi.c` deliberately keeps the
+historical `/bin/sh -c "exec <path>"` spawner behaviour by sending an
+explicit `/bin/sh` argv; only interpreter sources run directly.
+
+Admin command generation quotes every dynamic argument through
+`cherokee_source_interpreter_quote_arg()` and the matching Python helper
+`quote_command_arg()`/`parse_command_line()` in `admin/util.py`. Keep
+the C and Python lexer/quoting rules in sync and cover both with shared
+test vectors. QA tests 394-396 cover direct argv execution, command
+validation and CGI spawner compatibility.
 
 [[streaming_handler]]
 == Streaming handler
