@@ -1,8 +1,8 @@
 from base import *
 
-DIR    = "403_dirlist_notice"
-THEME  = "403_dirlist_notice_theme"
-NOTICE = "Notice_text_403_dirlist"
+DIR    = "903_dirlist_notice"
+THEME  = "903_dirlist_notice_theme"
+NOTICE = "Notice_text_903_dirlist"
 
 # The size of the last entry is rendered right before the footer.
 # It must not show up in place of the notice.
@@ -13,13 +13,13 @@ ENTRY  = "<p>%file_name% %size%</p>\n"
 FOOTER = "<pre id=\"f\">%notice%</pre></body></html>\n"
 
 CONF = """
-vserver!1!rule!4030!match = directory
-vserver!1!rule!4030!match!directory = /%s
-vserver!1!rule!4030!handler = dirlist
-vserver!1!rule!4030!handler!theme = %s
-vserver!1!rule!4030!handler!size = 1
-vserver!1!rule!4030!handler!date = 0
-vserver!1!rule!4030!handler!notice_files = NOTICE
+vserver!1!rule!9030!match = directory
+vserver!1!rule!9030!match!directory = /%s
+vserver!1!rule!9030!handler = dirlist
+vserver!1!rule!9030!handler!theme = %s
+vserver!1!rule!9030!handler!size = 1
+vserver!1!rule!9030!handler!date = 0
+vserver!1!rule!9030!handler!notice_files = NOTICE
 """
 
 
@@ -32,14 +32,14 @@ class Test (TestBase):
         self.expected_error    = 200
         self.expected_content  = ['<pre id="h">%s\n</pre>' %(NOTICE),
                                   '<pre id="f">%s\n</pre>' %(NOTICE),
-                                  "file403"]
+                                  "file903"]
         self.forbidden_content = ['<pre id="f"></pre>',
                                   '<pre id="f">%d</pre>' %(SIZE)]
 
     def Prepare (self, www):
         d = self.Mkdir (www, DIR)
         self.WriteFile (d, "NOTICE", 0o444, NOTICE + "\n")
-        self.WriteFile (d, "file403", 0o444, "x" * SIZE)
+        self.WriteFile (d, "file903", 0o444, "x" * SIZE)
 
         # Theme with %notice% in both the header and the footer
         t = self.Mkdir (www, THEME)

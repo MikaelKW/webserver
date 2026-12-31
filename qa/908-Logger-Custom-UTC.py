@@ -3,7 +3,7 @@ import calendar
 from base import *
 
 # The UTC time of an access log entry, with its offset
-NUM    = "408"
+NUM    = "908"
 LOGGER = "custom"
 UTC    = 1
 

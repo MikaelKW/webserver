@@ -6,12 +6,12 @@ TARGET = "/redir_groups_target"
 # $1 is an unset group, $11 needs two digits, and $12 is past the last
 # group of the pattern: unset and missing groups are replaced by nothing.
 CONF = """
-vserver!1!rule!4140!match = directory
-vserver!1!rule!4140!match!directory = /%(DIR)s
-vserver!1!rule!4140!handler = redir
-vserver!1!rule!4140!handler!rewrite!1!show = 1
-vserver!1!rule!4140!handler!rewrite!1!regex = ^/(x)?(y)/(.)(.)(.)(.)(.)(.)(.)(.)(.)$
-vserver!1!rule!4140!handler!rewrite!1!substring = %(TARGET)s/-$1-$2-$11-$9-$12-
+vserver!1!rule!9140!match = directory
+vserver!1!rule!9140!match!directory = /%(DIR)s
+vserver!1!rule!9140!handler = redir
+vserver!1!rule!9140!handler!rewrite!1!show = 1
+vserver!1!rule!9140!handler!rewrite!1!regex = ^/(x)?(y)/(.)(.)(.)(.)(.)(.)(.)(.)(.)$
+vserver!1!rule!9140!handler!rewrite!1!substring = %(TARGET)s/-$1-$2-$11-$9-$12-
 """
 
 class Test (TestBase):

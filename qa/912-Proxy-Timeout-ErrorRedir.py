@@ -1,6 +1,6 @@
 from base import *
 
-DOMAIN      = "test412"
+DOMAIN      = "test912"
 FRONT       = "/proxy_timeout_front"
 BACK        = "/proxy_timeout_back"
 CONTENT_504 = "Custom page for a gateway timeout"
@@ -8,32 +8,32 @@ TIMEOUT     = 2
 source      = get_next_source()
 
 CONF = """
-vserver!1!rule!4120!match = directory
-vserver!1!rule!4120!match!directory = %(BACK)s
-vserver!1!rule!4120!handler = cgi
+vserver!1!rule!9120!match = directory
+vserver!1!rule!9120!match!directory = %(BACK)s
+vserver!1!rule!9120!handler = cgi
 
-vserver!412!nick = %(DOMAIN)s
-vserver!412!document_root = %(droot)s
+vserver!912!nick = %(DOMAIN)s
+vserver!912!document_root = %(droot)s
 
-vserver!412!rule!1!match = default
-vserver!412!rule!1!handler = file
+vserver!912!rule!1!match = default
+vserver!912!rule!1!handler = file
 
-vserver!412!rule!3!match = directory
-vserver!412!rule!3!match!directory = %(BACK)s
-vserver!412!rule!3!handler = cgi
+vserver!912!rule!3!match = directory
+vserver!912!rule!3!match!directory = %(BACK)s
+vserver!912!rule!3!handler = cgi
 
-vserver!412!rule!2!match = directory
-vserver!412!rule!2!match!directory = %(FRONT)s
-vserver!412!rule!2!timeout = %(TIMEOUT)d
-vserver!412!rule!2!handler = proxy
-vserver!412!rule!2!handler!balancer = round_robin
-vserver!412!rule!2!handler!balancer!source!1 = %(source)d
-vserver!412!rule!2!handler!in_rewrite_request!1!regex = ^/(.*)$
-vserver!412!rule!2!handler!in_rewrite_request!1!substring = %(BACK)s/$1
+vserver!912!rule!2!match = directory
+vserver!912!rule!2!match!directory = %(FRONT)s
+vserver!912!rule!2!timeout = %(TIMEOUT)d
+vserver!912!rule!2!handler = proxy
+vserver!912!rule!2!handler!balancer = round_robin
+vserver!912!rule!2!handler!balancer!source!1 = %(source)d
+vserver!912!rule!2!handler!in_rewrite_request!1!regex = ^/(.*)$
+vserver!912!rule!2!handler!in_rewrite_request!1!substring = %(BACK)s/$1
 
-vserver!412!error_handler = error_redir
-vserver!412!error_handler!504!show = 0
-vserver!412!error_handler!504!url = /504.txt
+vserver!912!error_handler = error_redir
+vserver!912!error_handler!504!show = 0
+vserver!912!error_handler!504!url = /504.txt
 
 source!%(source)d!type = host
 source!%(source)d!host = 127.0.0.1:%(PORT)d

@@ -3,7 +3,7 @@ import calendar
 from base import *
 
 # The local time of an access log entry, with its offset
-NUM    = "411"
+NUM    = "911"
 LOGGER = "combined"
 UTC    = 0
 

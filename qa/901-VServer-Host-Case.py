@@ -1,23 +1,23 @@
 from base import *
 
-DOMAIN   = "case401.test"
+DOMAIN   = "case901.test"
 FILENAME = "test"
-MAGIC1   = "Virtual server matched by nick: case401"
-MAGIC2   = "Virtual server matched by domain list: case401"
+MAGIC1   = "Virtual server matched by nick: case901"
+MAGIC2   = "Virtual server matched by domain list: case901"
 
 CONF = """
-vserver!4010!nick = %(DOMAIN)s
-vserver!4010!document_root = %(d1)s
-vserver!4010!rule!1!match = default
-vserver!4010!rule!1!handler = file
+vserver!9010!nick = %(DOMAIN)s
+vserver!9010!document_root = %(d1)s
+vserver!9010!rule!1!match = default
+vserver!9010!rule!1!handler = file
 
-vserver!4011!nick = list_%(DOMAIN)s
-vserver!4011!document_root = %(d2)s
-vserver!4011!match = wildcard
-vserver!4011!match!domain!1 = exact.%(DOMAIN)s
-vserver!4011!match!domain!2 = *.wild.%(DOMAIN)s
-vserver!4011!rule!1!match = default
-vserver!4011!rule!1!handler = file
+vserver!9011!nick = list_%(DOMAIN)s
+vserver!9011!document_root = %(d2)s
+vserver!9011!match = wildcard
+vserver!9011!match!domain!1 = exact.%(DOMAIN)s
+vserver!9011!match!domain!2 = *.wild.%(DOMAIN)s
+vserver!9011!rule!1!match = default
+vserver!9011!rule!1!handler = file
 """
 
 class TestEntry (TestBase):
@@ -38,13 +38,13 @@ class Test (TestCollection):
         self.Empty()
 
         # Host names are case-insensitive
-        self.Add (TestEntry ("Case401.TEST", MAGIC1))
-        self.Add (TestEntry ("EXACT.Case401.test", MAGIC2))
-        self.Add (TestEntry ("Foo.Wild.CASE401.test", MAGIC2))
+        self.Add (TestEntry ("Case901.TEST", MAGIC1))
+        self.Add (TestEntry ("EXACT.Case901.test", MAGIC2))
+        self.Add (TestEntry ("Foo.Wild.CASE901.test", MAGIC2))
 
     def Prepare (self, www):
-        d1 = self.Mkdir (www, "vserver_case401_1")
-        d2 = self.Mkdir (www, "vserver_case401_2")
+        d1 = self.Mkdir (www, "vserver_case901_1")
+        d2 = self.Mkdir (www, "vserver_case901_2")
 
         self.WriteFile (d1, FILENAME, 0o444, MAGIC1)
         self.WriteFile (d2, FILENAME, 0o444, MAGIC2)

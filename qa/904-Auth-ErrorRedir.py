@@ -1,27 +1,27 @@
 from base import *
 
-DOMAIN  = "test404"
-REALM   = "Test404 realm"
-MAGIC   = "Custom 401 page for test 404"
+DOMAIN  = "test904"
+REALM   = "Test904 realm"
+MAGIC   = "Custom 401 page for test 904"
 
 CONF = """
-vserver!404!nick = %(DOMAIN)s
-vserver!404!document_root = %(droot)s
+vserver!904!nick = %(DOMAIN)s
+vserver!904!document_root = %(droot)s
 
-vserver!404!rule!1!match = default
-vserver!404!rule!1!handler = file
+vserver!904!rule!1!match = default
+vserver!904!rule!1!handler = file
 
-vserver!404!rule!2!match = directory
-vserver!404!rule!2!match!directory = /protected
-vserver!404!rule!2!match!final = 0
-vserver!404!rule!2!auth = plain
-vserver!404!rule!2!auth!methods = basic
-vserver!404!rule!2!auth!realm = %(REALM)s
-vserver!404!rule!2!auth!passwdfile = %(passwd)s
+vserver!904!rule!2!match = directory
+vserver!904!rule!2!match!directory = /protected
+vserver!904!rule!2!match!final = 0
+vserver!904!rule!2!auth = plain
+vserver!904!rule!2!auth!methods = basic
+vserver!904!rule!2!auth!realm = %(REALM)s
+vserver!904!rule!2!auth!passwdfile = %(passwd)s
 
-vserver!404!error_handler = error_redir
-vserver!404!error_handler!401!show = 0
-vserver!404!error_handler!401!url = /401.html
+vserver!904!error_handler = error_redir
+vserver!904!error_handler!401!show = 0
+vserver!904!error_handler!401!url = /401.html
 """
 
 class Test (TestBase):

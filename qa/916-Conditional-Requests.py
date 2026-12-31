@@ -1,7 +1,7 @@
 import os
 from base import *
 
-DIR = "conditional_requests_416"
+DIR = "conditional_requests_916"
 MARKER = "conditional request date must not override ETag\n"
 SIZE = 588454
 MTIME = 0x6ace4e1a

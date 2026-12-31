@@ -1,17 +1,17 @@
 import os
 from base import *
 
-DIR = "conditional_requests_419"
-CONTENT = "If-Unmodified-Since regression.\n"
+DIR = "conditional_requests_917"
+CONTENT = "If-Match requires a strong validator.\n"
 MTIME = 0x6ace4e1a
 
 class Test (TestBase):
     def __init__ (self):
         TestBase.__init__ (self, __file__)
-        self.name = "If-Unmodified-Since failure returns 412"
+        self.name = "Weak If-Match fails strong comparison"
         self.request = "GET /%(DIR)s/file HTTP/1.1\r\n" % globals() + \
                        "Host: localhost\r\n" + \
-                       "If-Unmodified-Since: Tue, 13 Oct 2026 15:28:25 GMT\r\n"
+                       "If-Match: W/\"6ace4e1a=26\"\r\n"
         self.expected_error = 412
         self.forbidden_content = CONTENT
 
