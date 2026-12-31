@@ -1580,3 +1580,47 @@ e('ENCODER_ZSTD_INIT',
 e('ENCODER_ZSTD_ENCODE',
   title = "Zstandard compression failed: %s",
   desc  = SYSTEM_ISSUE)
+
+e('HANDLER_SECDOWN_SECRET_PREVIOUS',
+  title = "Handler secdownload has an empty secret_previous",
+  desc  = "The secret_previous property is optional, but when present it must contain a non-empty string.")
+
+e('HANDLER_SECDOWN_MAX_LIFETIME',
+  title = "Invalid secdownload 'max_lifetime' value '%s': expected a non-negative integer number of seconds",
+  desc  = "The max_lifetime property caps how far in the future a signed URL may expire. Set it to 0 to disable the cap.")
+
+e('SERVICES_SPAWN_TOO_LARGE',
+  title = "Service spawn request is too large",
+  desc  = "The executable and argument list exceed the internal spawn message size limit.")
+
+e('SRC_INTER_INVALID_COMMAND',
+  title = "Invalid interpreter command: %s",
+  desc  = "The interpreter command must be an executable path followed by arguments. Shell operators and unquoted metacharacters are not supported; quote literal characters with single or double quotes.",
+  admin = "/source/%d")
+
+e('SRC_INTER_COMMAND_TOO_LONG',
+  title = "Interpreter command is too long",
+  desc  = "The interpreter command and its arguments exceed the space available in the internal spawn message.",
+  admin = "/source/%d")
+
+e('SRC_INTER_NOT_EXECUTABLE',
+  title = "Interpreter '%s' is not executable",
+  desc  = "The server configuration refers to an interpreter that is not executable by the server process.",
+  admin = "/source/%d")
+
+e('SSL_PROVIDER',
+  title = "OpenSSL: cannot load provider '%s': %s",
+  desc  = "server!tls!providers lists OpenSSL providers to load at startup. A provider that cannot be loaded (missing module, unknown name, or a module the process cannot read) is a fatal configuration error. Check that the module is reachable through the system OpenSSL module path (OPENSSL_MODULES or openssl.cnf).")
+
+e('SSL_PROVIDER_UNSUPPORTED',
+  title = "TLS provider configuration is not supported by the TLS library in use",
+  desc  = "server!tls!providers requires an OpenSSL 3.0 or newer library with the provider API. LibreSSL and OpenSSL 1.x builds have no provider support. Remove the setting or rebuild with a supported TLS library.")
+
+e('HANDLER_FCGI_END_STATUS',
+  title = "FastCGI application ended with status %d (protocol status %d)")
+
+e('HANDLER_FCGI_PARAMS_SIZE',
+  title = "FastCGI parameter exceeds the maximum record size")
+
+e('HANDLER_FCGI_EOF',
+  title = "FastCGI backend closed the connection before ending the request")

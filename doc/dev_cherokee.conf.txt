@@ -64,6 +64,7 @@ is allowed.
 |server!tls!protocol!TLSv1_3   |Bool     |Allow TLS 1.3 (default: on)
 |server!tls!ciphersuites       |String   |TLS 1.3 cipher suites (default: `TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256:TLS_AES_128_GCM_SHA256`)
 |server!tls!groups             |String   |Key-exchange group preference list, colon-separated (default: TLS library default)
+|server!tls!providers          |String   |OpenSSL provider names to load at startup, colon-separated (default: TLS library default)
 |server!tls!security_level     |Number   |OpenSSL security level 0 to 5 (default: TLS library default)
 |server!tls!timeout_handshake  |Number   |TLS handshake timeout in seconds (default 15)
 |server!tls!dh_param2048       |Path     |Optional PEM DH parameters for explicit 2048-bit DH
@@ -501,7 +502,7 @@ Information sources follow the format:
 |nick         |String   |Alias to identify the source
 |env          |String   |Variable to be set in the environment
 |host         |String   |host:port or path to unix socket
-|interpreter  |String   |command to launch the service if any
+|interpreter  |String   |executable and arguments to launch the service if any (direct argv, no shell)
 |type         |Type     |`host` \| `interpreter`
 |timeout      |Number   |spawning timeout specified in seconds
 |tls          |Bool     |connect to the source over TLS (default off)
@@ -532,6 +533,22 @@ source!1!type = interpreter
 source!1!host = localhost:1234
 source!1!type = host
 ----
+
+The `interpreter` value is parsed directly into an executable and
+argument list. Unquoted spaces and tabs separate arguments. Single
+quotes preserve their contents literally, double quotes allow `\"` and
+`\\` escapes, and a backslash outside quotes escapes the next character.
+No shell expansion, globbing, command substitution or shell operators
+are performed; unquoted metacharacters are rejected at configuration
+load. Quote arguments that contain spaces or metacharacters:
+
+----
+source!1!interpreter = '/opt/My App/python' '/srv/My App/server.py' '--label=hello world'
+----
+
+The executable is resolved against the source's `chroot` (when set) and
+the effective PATH: `source!N!env!PATH` for a custom environment,
+the inherited process PATH, or `/usr/local/bin:/usr/bin:/bin`.
 
 [[balancers]]
 == Balancers
