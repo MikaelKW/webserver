@@ -4,8 +4,7 @@
 # a writable directory at /out.
 #
 #   build-and-test.sh qa                 Build from git, install, run the QA
-#                                        suite without and with TLS (except
-#                                        the tests in $skip_tests), and, if
+#                                        suite without and with TLS, and, if
 #                                        it was built, check cherokee-admin
 #                                        and its Python 2 tools.
 #                                        $CONFIGURE_FLAGS is passed to
@@ -55,23 +54,6 @@ ssl_fixtures () {
 	# shellcheck disable=SC2046
 	quiet "$work/ssl-keys.log" make -C qa $(make -C qa -s --no-print-directory -p -n 2>/dev/null |
 		sed -n "s/^QA_SSL_FIXTURES = //p")
-}
-
-# Tests that fail on every build here, on upstream master as well, and are
-# left out until they are fixed. 404 (FastCGI backend write backpressure)
-# times out: the upload gets through, but takes far longer than the 15
-# seconds the test allows.
-skip_tests="404-FastCGI-Backpressure.py"
-
-# Every QA test except those in $skip_tests
-qa_tests () {
-	for t in "$work/src/qa"/[0-9][0-9][0-9]-*.py; do
-		t=${t##*/}
-		case " $skip_tests " in
-		*" $t "*) ;;
-		*) printf '%s ' "$t" ;;
-		esac
-	done
 }
 
 run_qa () {
@@ -172,13 +154,9 @@ qa)
 	echo "Python: $py ($("$py" -V 2>&1))"
 	quiet install.log make install
 	"$inst/sbin/cherokee" -i
-	tests=$(qa_tests)
-	echo "QA: leaving out $skip_tests"
-	# shellcheck disable=SC2086
-	run_qa plain $tests
+	run_qa plain
 	ssl_fixtures
-	# shellcheck disable=SC2086
-	run_qa tls -s $tests
+	run_qa tls -s
 	# cherokee-admin and its tools need Python 2
 	if [ -n "$admin_py" ] && [ -f "$inst/share/cherokee/admin/upgrade_config.py" ]; then
 		echo "cherokee-admin: $admin_py ($("$admin_py" -V 2>&1))"
