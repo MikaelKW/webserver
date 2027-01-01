@@ -414,6 +414,8 @@ run-tests.py \
 404-FastCGI-Backpressure.py \
 405-FastCGI-Env-Limits.py \
 406-FastCGI-TLS.py \
+407-VServer-Host-Case.py \
+408-Wildcard-Match.py \
 900-Chunked-Rate-Limit.py \
 901-VServer-Host-Case.py \
 902-EVHost6.py \
