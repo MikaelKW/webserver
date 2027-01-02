@@ -41,11 +41,15 @@ typedef void (*bogotime_callback_t) (void *param);
 /* Global bogonow variables
  */
 
-/* Thread safe: read them under the bogotime lock */
+/* Thread safe */
 extern struct timeval           cherokee_bogonow_tv;
 extern volatile cherokee_msec_t cherokee_bogonow_msec;
 extern volatile time_t          cherokee_bogonow_now;
-extern long                     cherokee_bogonow_tzloc;   /* minutes east of GMT */
+
+/* Local offset in minutes east of GMT.  Updated under the bogotime
+ * write lock and read under the lock, e.g. in a time callback.
+ */
+extern long                     cherokee_bogonow_tzloc;
 
 /* Thread unsafe */
 extern struct tm                cherokee_bogonow_tmloc;
@@ -67,7 +71,7 @@ void  cherokee_bogotime_release      (void);
 /* Pick the GMT or the local broken-down time and its offset in minutes.
  * Only valid while the bogotime lock is held, e.g. in a callback.
  */
-struct tm * cherokee_bogotime_now_tm   (cherokee_boolean_t utc, long *tzloc);
+struct tm *cherokee_bogotime_now_tm  (cherokee_boolean_t utc, long *tzloc);
 
 /* Callbacks */
 ret_t cherokee_bogotime_add_callback (bogotime_callback_t func, void *param, time_t elapse);

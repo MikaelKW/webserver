@@ -130,7 +130,7 @@ cherokee_bogotime_init (void)
 	cherokee_buffer_init        (&cherokee_bogonow_strgmt);
 	cherokee_buffer_ensure_size (&cherokee_bogonow_strgmt, DTM_SIZE_GMTTM_STR+2);
 
-	/* Init time zone */
+	/* No offset is known until the first update */
 	cherokee_bogonow_tzloc = 0;
 
 	inited = true;
