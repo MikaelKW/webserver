@@ -416,6 +416,7 @@ run-tests.py \
 406-FastCGI-TLS.py \
 407-VServer-Host-Case.py \
 408-Wildcard-Match.py \
+409-Logger-Flush-Lines.py \
 410-Logger-Timestamp-Offset.py \
 411-Bogotime-Offset-Refresh.py \
 secdownload_helpers.py \
