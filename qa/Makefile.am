@@ -417,6 +417,7 @@ run-tests.py \
 407-VServer-Host-Case.py \
 408-Wildcard-Match.py \
 410-Logger-Timestamp-Offset.py \
+411-Bogotime-Offset-Refresh.py \
 secdownload_helpers.py \
 pqc_helpers.py \
 fcgi_backend.py \
