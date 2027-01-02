@@ -23,6 +23,7 @@ SCENARIOS = [
     {"name": "custom-east",   "tz": "IST-5:30", "logger": "custom",   "utc": False},
     {"name": "combined-west", "tz": "NST3:30",  "logger": "combined", "utc": False},
     {"name": "custom-utc",    "tz": "IST-5:30", "logger": "custom",   "utc": True},
+    {"name": "combined-utc",  "tz": "IST-5:30", "logger": "combined", "utc": True},
 ]
 
 
